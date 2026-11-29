@@ -43,12 +43,12 @@ const NECRO_DEBUFFS = [
 const NECRO_NONE = { id: 'necro_none', name: '액티브 스킬 없음', desc: '해골 부하 2마리가 늘 따라다니며 싸웁니다', cd: 0.3 };
 JOB_LINES.hero_necromancer = {
   title: '사령의 길 선택',
-  wraith: { name: '망령', desc: '소환과 부활 · CC 탱커 골렘이 어그로를 끌고, 시체를 터뜨리고, 쓰러진 적을 되살려 군세로 거느림', ranks: ['사령술사', '망령', '망자의 군주'], color: '#7affc0',
+  wraith: { name: '망령', desc: '소환과 부활 · CC 탱커 골렘이 어그로를 끌고, 시체를 자동 소비해 10초간 싸우는 부활체를 군세로 거느림', ranks: ['사령술사', '망령', '망자의 군주'], color: '#7affc0',
     looks: [{ sprite: 'necro', body: '#24232b', accent: '#c5a66c' }, { sprite: 'necro_wraithcmd', body: '#263235', accent: '#83bba9' }, { sprite: 'necro_deadlord', body: '#1b2428', accent: '#a5d8c2' }],
     fx: { trail: '#9affd8', trail2: '#3a8a7a', kind: 'mist' },
     skills: [NECRO_NONE,
-      { id: 'necro_blast', name: '시체 폭발', desc: 'G: 시체를 터뜨려 주변 적에게 피해 (소비한 몬스터 최대 체력 비례) · V: 자동 사용 전환', cd: 0.3 },
-      { id: 'necro_blast', name: '시체 폭발', desc: 'G: 시체 폭발 · V: 자동 사용 전환 · 3차 전직 F: 망자의 군대 — 죽음의 계곡 (적을 끌어모아 사령의 군세로 공격)', cd: 0.3 }],
+      { id: 'necro_raise', name: '자동 부활', desc: '시체가 생기면 자동으로 1구를 소비해 원본 몬스터를 10초간 부활시킵니다 (최대 5마리)', cd: 0.3 },
+      { id: 'necro_raise', name: '자동 부활', desc: '시체가 생기면 자동으로 1구를 소비해 원본 몬스터를 10초간 부활시킵니다 (최대 5마리) · F: 망자의 군대 — 죽음의 계곡', cd: 0.3 }],
     gSkills: [null, null, { id: 'necro_army', name: '망자의 군대', cd: NECRO.army.cd }] }, // 3차 전직 F 궁극 기술
   lich: { name: '리치', desc: '시체와 저주 · 시체를 창으로 바꾸고, 망자의 땅으로 적을 약화시킴', ranks: ['사령술사', '리치', '불멸의 군주'], color: '#b47aff',
     looks: [{ sprite: 'necro', body: '#24232b', accent: '#c5a66c' }, { sprite: 'necro_lich', body: '#2c2528', accent: '#d6c8a0' }, { sprite: 'necro_lichlord', body: '#17171f', accent: '#e0c77d' }],
