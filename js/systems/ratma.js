@@ -1143,10 +1143,10 @@ Player.prototype.ratmaAtkBonus = function () {
     return { damage: Math.max(5, sum) * NECRO.weaponAtk * mul * this.necroFloor().dmg, mods: p.mods, knockback, minion: true }; // 층수 비례
   };
   // HUD: 소환수 수 (해골 · 골렘 · 부활 부하 · 정신지배 · 시체)
-  G.necroGSkill = function (p) { // 공통 G키 궁극기: 드루이드 연계와 호환하기 위해 기존 API 유지
+  G.necroGSkill = function (p) { // 궁극기 데이터 조회: 기존 API 이름은 호환성을 위해 유지
     if (!p || p.hero.id !== NECRO_ID || !p.line || !p.line.gSkills) return null; return p.line.gSkills[Math.min(2, p.rank || 0)] || null;
   };
-  G.necroFSkill = function (p) { // 네크로맨서의 기존 G 궁극기를 F로 이동
+  G.necroFSkill = function (p) { // 네크로맨서 3차 전직 궁극기를 F키에 연결
     return p && p.hero && p.hero.id === NECRO_ID ? this.necroGSkill(p) : null;
   };
   G.necroHudParts = function (p) {
