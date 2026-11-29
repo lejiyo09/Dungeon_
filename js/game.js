@@ -3062,7 +3062,7 @@ class Game {
   // CC는 보스에게 직접 경직을 주는 대신 그로기 게이지에 반영한다.
   addBossStagger(e, amount, isCC = false) {
     const C = BALANCE.bossStagger;
-    if (!e || !e.def.boss || !e.alive || e.state === 'PHASE' || e.state === 'INTRO' || e.staggerT > 0) return false;
+    if (!e || !e.def.boss || !e.alive || e.scripted || e.state === 'PHASE' || e.state === 'INTRO' || e.staggerT > 0) return false;
     if (isCC && e.staggerCCCd > 0) return false;
     if (isCC) e.staggerCCCd = C.ccInterval;
     e.stagger = Math.min(100, (e.stagger || 0) + Math.max(0, amount));
