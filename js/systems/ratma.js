@@ -965,7 +965,7 @@ Player.prototype.ratmaAtkBonus = function () {
       }
     }
     if (key === 'record') { // 실제 적중 피해를 기록해 일정 횟수마다 재현
-      const F = RATMA_FX.record, inst = p.weapons.find((x) => x.def.id === wid);
+      const F = RATMA_FX.record;
       p.ratmaRecord = (p.ratmaRecord || 0) + 1;
       p.ratmaRecordDamage = Math.min(def.damage * F.hits * 2, (p.ratmaRecordDamage || 0) + dealt);
       if (p.ratmaRecord >= F.hits) {
@@ -987,7 +987,7 @@ Player.prototype.ratmaAtkBonus = function () {
     return res;
   });
 
-  // ── 피해 (플레이어가 받는): 라트마의 인내 '죽음을 견디는 자' · 경계의 왕관 대가 ──
+  // ── 피해 (플레이어가 받는): 라트마의 고뇌 '받은 고통의 반향' · 경계의 왕관 대가 ──
   wrap('damagePlayer', function (orig, amount) {
     const p = this.player, w = p && p.weapon && p.weapon.def, now = this.time;
     if (p && w && p.state !== 'DEAD' && w.ratma === 'crown' && !this.enemies.some((e) => e.alive && e.def.boss)) {
@@ -1087,7 +1087,7 @@ Player.prototype.ratmaAtkBonus = function () {
       for (const e of enemies) {
         const d = Math.hypot(e.x - c.x, e.y - c.y);
         nearest = Math.min(nearest, d);
-        if (spear && d <= radius + e.radius) hasSpearTarget = true;
+        if (spear && d <= radius) hasSpearTarget = true;
         if (blast && d <= radius + e.radius) score += e.def.boss ? 3.5 : e.elite ? 1.8 : 1;
         else if (!blast && d <= radius + e.radius) score += (e.def.boss ? 3 : e.elite ? 1.7 : 1) / (1 + d / 180);
       }
@@ -1108,7 +1108,7 @@ Player.prototype.ratmaAtkBonus = function () {
     if (!c || !p || p.state === 'DEAD') return false;
     const reach = NECRO.spear.range + 60;
     return this.enemies.some((e) => e.targetable && (!(e.def && e.def.dummy) || this.mode === 'lobby')
-      && Math.hypot(e.x - c.x, e.y - c.y) <= reach + e.radius);
+      && Math.hypot(e.x - c.x, e.y - c.y) <= reach);
   };
   G.necroFreeSpearOrigin = function (p) {
     const mw = this.mouseWorld(), dx = mw.x - p.x, dy = mw.y - p.y;
@@ -1160,10 +1160,9 @@ Player.prototype.ratmaAtkBonus = function () {
     const mw = this.mouseWorld(), L = this.necroCorpses || []; let best = null, bd = NECRO.corpse.pick;
     for (const c of L) { const d = Math.hypot(c.x - mw.x, c.y - mw.y); if (d < bd) { bd = d; best = c; } } return best;
   };
-  G.necroUseCorpse = function (c) { const L = this.necroCorpses || []; const i = L.indexOf(c); if (i < 0) return false; L.splice(i, 1);
+  G.necroUseCorpse = function (c) { const L = this.necroCorpses || []; const i = L.indexOf(c); if (i >= 0) L.splice(i, 1);
     const p = this.player; if (p && p.hero.id === NECRO_ID && p.state !== 'DEAD' && p.line && p.line.id === 'lich') { const F = NECRO.lichFeed; // 리치 계열 패시브: 시체 소비 → 체력·에너지 회복
-      p.hp = Math.min(p.maxHp, p.hp + F.hp); p.energy = Math.min(p.maxEnergy, p.energy + F.energy); this.effects.text(p.x, p.y - 22, `+${F.hp}`, '#7be36b'); this.effects.part(c.x, c.y - 2, (p.x - c.x) * 2, (p.y - c.y) * 2, { color: '#c08aff', life: 0.5, size: 2, size2: 0, drag: 1, add: true }); }
-    return true; };
+      p.hp = Math.min(p.maxHp, p.hp + F.hp); p.energy = Math.min(p.maxEnergy, p.energy + F.energy); this.effects.text(p.x, p.y - 22, `+${F.hp}`, '#7be36b'); this.effects.part(c.x, c.y - 2, (p.x - c.x) * 2, (p.y - c.y) * 2, { color: '#c08aff', life: 0.5, size: 2, size2: 0, drag: 1, add: true }); } };
   G.necroCorpseNearMouse = function (r) { const mw = this.mouseWorld(); let best = null, bd = r; for (const c of this.necroCorpses || []) { const d = Math.hypot(c.x - mw.x, c.y - mw.y); if (d < bd) { bd = d; best = c; } } return best; };
   G.necroGraveCorpse = function (x, y) { // 묘지에서 솟는 시체: 이 필드 몬스터 중 하나 (망자의 군주와는 계열이 달라 부활엔 안 쓰임)
     const pool = (this.W && this.W.enemies) || [], id = pool.length ? pick(pool)[0] : 'enemy_skelknight_001', def = this.data.enemies.get(id) || this.data.enemies.get('enemy_skelknight_001');
@@ -1210,7 +1209,8 @@ Player.prototype.ratmaAtkBonus = function () {
   };
   G.necroSpears = function (p, c, freeCast = false) { // 리치: 유효 대상이 있을 때만 시체를 소비해 시체 창 3개 발사
     if (!this.necroHasSpearTarget(c, p)) return false;
-    if (!freeCast && !this.necroUseCorpse(c)) return false;
+    if (!freeCast && !(this.necroCorpses || []).includes(c)) return false;
+    if (!freeCast) this.necroUseCorpse(c);
     const S = NECRO.spear;
     for (let i = 0; i < S.count; i++) this.zones.push(new NecroSpear(c.x + (i - 1) * 7, c.y, p, this.skillDmg(S.dmg), i));
     this.effects.ring(c.x, c.y, 10, '#8c9278'); for (let i = 0; i < 8; i++) this.effects.part(c.x + randInt(-4, 4), c.y + 2, randInt(-22, 22), -36, { color: i % 2 ? '#a99f87' : '#77836b', life: 0.38, size: 1.5, size2: 0, drag: 2.2 });
