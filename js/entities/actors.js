@@ -286,6 +286,7 @@ class Enemy extends Entity {
     this.aimAng = 0; this.dashX = 0; this.dashY = 0; this.dashHit = false;
     this.spin = Math.random() * TAU; this.pat = null; this.lastPat = null; this.pd = {}; this.jumpH = 0;
     this.burn = 0; this.burnDps = 0; this.poison = 0; this.poisonDps = 0; this.slow = 0; this.slowK = 1; this.shock = 0; this.blind = 0; this.curse = 0; this.dotTimer = 0.5; this.reactCd = 0; this.fade = 1; this.phase = 1; this.elite = false;
+    this.stagger = 0; this.staggerT = 0; this.staggerCCCd = 0; // 보스 전용 그로기 게이지·지속시간·CC 누적 간격
   }
   get targetable() { return this.alive && this.state !== 'SPAWN' && this.state !== 'INTRO' && this.state !== 'PHASE'; }
   makeElite(E) { this.elite = true; this.maxHp = Math.round(this.maxHp * E.hp); this.hp = this.maxHp; this.damage = Math.round(this.damage * E.dmg); }
