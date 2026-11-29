@@ -155,12 +155,14 @@ class HUD {
     if (other) drawWeaponCentered(ctx, other.def, VIEW_W - 24, VIEW_H - 23, (typeof uLocalTheme === 'function' ? uLocalTheme() : undefined));
     hudText(ctx, 'Q', VIEW_W - 38, VIEW_H - 34, '#888', 'left', 7);
 
-    // 대시 / F 궁극기 / G 시체 기술 / V 자동 소비
+    // 대시 / F 궁극기 / 망령 G 시체 기술 / 리치 자동 시체 창
     const isNecro = typeof NECRO_ID !== 'undefined' && p.hero.id === NECRO_ID;
+    const isLich = isNecro && !!(p.line && p.line.id === 'lich');
+    const showCorpseSkill = isNecro && !isLich;
     const gS = game.necroGSkill ? game.necroGSkill(p) : null;
     const fS = isNecro && game.necroFSkill ? game.necroFSkill(p) : null;
-    const corpseName = p.skillId === 'necro_blast' ? '시체 폭발' : p.skillId === 'necro_spear' ? '시체 창' : '1차 진화 시 해금';
-    const rows = isNecro ? 4 : gS ? 3 : 2, boxH = rows * 12 + 8, by = VIEW_H - 4 - boxH + 3;
+    const corpseName = p.skillId === 'necro_blast' ? '시체 폭발' : p.skillId === 'necro_spear' ? '시체 창' : '2차 전직 시 해금';
+    const rows = isNecro ? (showCorpseSkill ? 4 : 3) : gS ? 3 : 2, boxH = rows * 12 + 8, by = VIEW_H - 4 - boxH + 3;
     ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(4, VIEW_H - 4 - boxH, 136, boxH);
     const BX = 84, BW = 52, NAME_W = BX - 22;
     const fitName = (str, x, y, col) => { let sz = 9; ctx.font = `bold ${sz}px 'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif`;
@@ -175,9 +177,11 @@ class HUD {
     const dsM = p.skillId === 'deathsentry' ? BALANCE.TRAP.sentryCharges : 0, dsN = dsM ? (p.dsCharges == null ? dsM : p.dsCharges) : 0, skReady = dsM ? dsN > 0 : p.skillCooldown <= 0;
     if (isNecro) {
       const fCd = fS ? (fS.cd || 0) : 0, fLeft = fS ? (p.graveCd || 0) : 0;
-      skRow('F', fS ? fS.name : '2차 진화 필요', by + 12, fCd ? 1 - fLeft / fCd : 0, !!fS && fLeft <= 0, !fS || !fCd);
-      const cCd = typeof NECRO !== 'undefined' && NECRO.corpseCast ? NECRO.corpseCast.cd : 0.45, cLeft = p.necroCorpseCd || 0;
-      skRow('G', corpseName, by + 24, cCd ? 1 - cLeft / cCd : 0, p.rank >= 1 && cLeft <= 0, p.rank < 1 || !cCd);
+      skRow('F', fS ? fS.name : '3차 전직 필요', by + 12, fCd ? 1 - fLeft / fCd : 0, !!fS && fLeft <= 0, !fS || !fCd);
+      if (showCorpseSkill) {
+        const cCd = typeof NECRO !== 'undefined' && NECRO.corpseCast ? NECRO.corpseCast.cd : 0.45, cLeft = p.necroCorpseCd || 0;
+        skRow('G', corpseName, by + 24, cCd ? 1 - cLeft / cCd : 0, p.rank >= 1 && cLeft <= 0, p.rank < 1 || !cCd);
+      }
     } else {
       skRow('F', p.skillName, by + 12, dsM ? (dsN >= dsM ? 1 : 1 - p.skillCooldown / (p.dsMax || BALANCE.TRAP.sentryRecharge)) : 1 - p.skillCooldown / p.skillCdMax, skReady, false);
       if (dsM) for (let i = 0; i < dsM; i++) { ctx.fillStyle = i < dsN ? '#ffd84a' : 'rgba(255,255,255,0.18)'; ctx.fillRect(BX + i * 7, by + 12, 5, 2); }
