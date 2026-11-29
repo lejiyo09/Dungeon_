@@ -1124,7 +1124,7 @@ class Game {
     const s = map.startRoom, sp = map.tileCenter(s.cx, s.cy), p = this.player;
     p.x = sp.x; p.y = sp.y; p.state = 'NORMAL'; p.shield = p.maxShield;
     const tr = map.roomOf('treasure');
-    if (tr) { const c = map.tileCenter(tr.cx, tr.cy); this.props.push(new Chest(c.x, c.y, 'weapon')); }
+    if (tr) { const c = map.tileCenter(tr.cx, tr.cy); this.props.push(new Chest(c.x, c.y, this.rollTreasureChestType())); }
     const shop = map.roomOf('shop');
     if (shop) this.stockShop(shop);
     this.stockSpecialRooms(map);
