@@ -165,6 +165,8 @@ class Player extends Entity {
   }
   renderBody(ctx) {
     const x = Math.round(this.x), y = Math.round(this.y);
+    // 캐릭터 도트만 85%로 렌더링한다. 무기·오라·충돌 판정·좌표는 원래 크기를 유지한다.
+    const drawBody = (fn, baseY = y + 7) => { ctx.save(); ctx.translate(x, baseY); ctx.scale(0.85, 0.85); ctx.translate(-x, -baseY); fn(); ctx.restore(); };
     const face = this.faceVis;
     const sk = this.skinShown !== undefined ? this.skinShown /* 멀티 참가자 화면: 방장이 이미 갈래까지 확인해 보낸 값 */ : this.remoteSkin !== undefined ? (this.remoteSkin && skinAllowed(this.remoteSkin, this.hero.id, this.line && this.line.id) ? this.remoteSkin : null) /* 방장 쪽 동료: 갈래 확인 */ : (typeof game !== 'undefined' && game.player === this && game.skinSprite ? game.skinSprite(this.hero.id, game.playerLineId(this)) : null); /* 내 캐릭터 */
     if (this.state === 'DEAD') {
@@ -181,7 +183,7 @@ class Player extends Entity {
       }
       if (!spr) spr = heroSprite(deadHero, 0);
       ctx.save(); ctx.translate(x, y + 3); ctx.rotate(face * Math.PI / 2); ctx.globalAlpha = 0.85;
-      ctx.drawImage(spr.n, -spr.w / 2, -spr.h / 2); ctx.restore(); ctx.globalAlpha = 1; return;
+      drawBody(() => ctx.drawImage(spr.n, -spr.w / 2, -spr.h / 2), y + 3); ctx.restore(); ctx.globalAlpha = 1; return;
     }
     if (this.hurtInvuln > 0 && Math.floor(this.time * 20) % 2 === 0) return;
     const frame = this.moving && this.state !== 'DASH' ? Math.floor(this.time * 8) % 2 : 0;
@@ -238,18 +240,18 @@ class Player extends Entity {
       const spr = druidSprite(key);
       if (spr) { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x - 5, y + 6, 10, 2);
         if (spr.steps && key.indexOf('bandi') === 0 && this.moving && this.state !== 'DASH') { const ph = Math.floor(this.time * 8) % 4, S = flip ? spr.steps.f : spr.steps.n, img = ph === 0 ? S[0] : ph === 2 ? S[1] : (flip ? spr.f : spr.n); // 이동 중: 걷기1 → 서기 → 걷기2 → 서기 (4방향, 앞뒤는 발을 위아래로)
-          ctx.drawImage(img, Math.round(x - spr.w / 2), Math.round(y + 7 - spr.h), spr.w, spr.h); }
-        else drawSprite(ctx, spr, x, y + 7 + Math.round(lungeY), { flip });
+          drawBody(() => ctx.drawImage(img, Math.round(x - spr.w / 2), Math.round(y + 7 - spr.h), spr.w, spr.h)); }
+        else drawBody(() => drawSprite(ctx, spr, x, y + 7 + Math.round(lungeY), { flip }));
         drew = true; }
     }
     else if (sk && sk.indexOf('c_') === 0 && typeof commonSprite === 'function') { // [일반 스킨] 앞모습 1포즈, 좌우 반전 + 이동 시 살짝 들썩
       const spr = commonSprite(sk), step = this.moving && this.state !== 'DASH' && Math.floor(this.time * 8) % 2, wspr = step && commonSprite(sk, true);
       if (spr) { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x - 5, y + 6, 10, 2);
-        if (wspr) drawSprite(ctx, wspr, x, y + 7, { flip: face < 0 }); // 걷기 프레임이 있는 스킨: 정지 ↔ 걷기
-        else drawSprite(ctx, spr, x, y + 7 + (step ? -1 : 0), { flip: face < 0 }); // 없는 스킨: 1픽셀 들썩
+        if (wspr) drawBody(() => drawSprite(ctx, wspr, x, y + 7, { flip: face < 0 })); // 걷기 프레임이 있는 스킨: 정지 ↔ 걷기
+        else drawBody(() => drawSprite(ctx, spr, x, y + 7 + (step ? -1 : 0), { flip: face < 0 })); // 없는 스킨: 1픽셀 들썩
         drew = true; }
     }
-    if (!drew) drawHero(ctx, (sk && sk !== 'druid_bandi' && sk.indexOf('c_') !== 0) ? this._skinH.h : this.hero, x, y, drawFace, drawFrame, this.state === 'DASH', legDir);
+    if (!drew) drawBody(() => drawHero(ctx, (sk && sk !== 'druid_bandi' && sk.indexOf('c_') !== 0) ? this._skinH.h : this.hero, x, y, drawFace, drawFrame, this.state === 'DASH', legDir));
     if (this.fallK > 0) { ctx.restore(); ctx.globalAlpha = 1; }
     if (!behind) drawW();
     if (typeof UVFX !== 'undefined') UVFX.renderFront(ctx, this, x, y, sk); // [고유 스킨] 대기 반짝임 (캐릭터 앞)
