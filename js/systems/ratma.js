@@ -254,6 +254,7 @@ class NecroSpear {
       this.y -= 55 * dt;
       if (Math.random() < 0.62) world.effects.part(this.sx + randInt(-3, 3), this.sy + 2, randInt(-14, 14), -22 - Math.random() * 22, { color: Math.random() < 0.5 ? '#62594b' : '#a59a82', life: 0.34, size: 1.5, size2: 0, drag: 1.7 });
       if (Math.random() < 0.32) world.effects.part(this.x + randInt(-1, 1), this.y, 0, -7, { color: '#78856c', life: 0.28, size: 1.7, size2: 0, drag: 1.2, add: true });
+      if (Math.random() < 0.10) world.effects.part(this.x + randInt(-2, 2), this.y + randInt(-1, 2), randInt(-10, 10), -16, { color: '#6b3028', life: 0.24, size: 1.1, size2: 0, drag: 2.2 });
       return; }
     if (!this.flown) { this.flown = true; world.effects.ring(this.x, this.y, 6, '#8c9278'); SFX.play('magic', 0.08); }
     if (!this.tgt || !this.tgt.targetable) { let best = null, bd = S.range + 60, taken = world.zones.filter((z) => z instanceof NecroSpear && z !== this && z.tgt).map((z) => z.tgt);
@@ -261,7 +262,10 @@ class NecroSpear {
       this.tgt = best; if (!best) { if (this.t > 1.6) { this.alive = false; this.shatter(world, false); } return; } }
     const e = this.tgt, want = Math.atan2(e.y - this.y, e.x - this.x), df = Math.atan2(Math.sin(want - this.ang), Math.cos(want - this.ang)); this.ang += clamp(df, -11 * dt, 11 * dt);
     this.x += Math.cos(this.ang) * S.speed * dt; this.y += Math.sin(this.ang) * S.speed * dt; this.trail.push([this.x, this.y]); if (this.trail.length > 9) this.trail.shift();
-    for (let k = 0; k < 2; k++) world.effects.part(this.x - Math.cos(this.ang) * 6 + randInt(-1, 1), this.y - Math.sin(this.ang) * 6 + randInt(-1, 1), -Math.cos(this.ang) * 22 + randInt(-7, 7), -Math.sin(this.ang) * 22 + randInt(-7, 7), { color: k ? '#74816b' : '#a99f87', life: 0.28, size: k ? 1.7 : 1.2, size2: 0, drag: 2.4, add: k === 1 }); // 잿빛 뼛가루 꼬리
+    for (let k = 0; k < 2; k++) {
+      const goreFleck = Math.random() < 0.12;
+      world.effects.part(this.x - Math.cos(this.ang) * 6 + randInt(-1, 1), this.y - Math.sin(this.ang) * 6 + randInt(-1, 1), -Math.cos(this.ang) * 22 + randInt(-7, 7), -Math.sin(this.ang) * 22 + randInt(-7, 7), { color: goreFleck ? '#713329' : (k ? '#74816b' : '#a99f87'), life: 0.28, size: goreFleck ? 1.05 : (k ? 1.7 : 1.2), size2: 0, drag: 2.4, add: k === 1 && !goreFleck });
+    } // 잿빛 뼛가루 사이로 드물게 튀는 마른 피
     if (Math.hypot(e.x - this.x, e.y - this.y) < e.radius + 4) {
       const pool = shuffled(NECRO_DEBUFFS).slice(0, S.debuffs);
       world.damageEnemy(e, { damage: this.dmg, mods: this.owner.mods, knockback: 5, status: pool[0] }, Math.cos(this.ang), Math.sin(this.ang));
@@ -271,8 +275,9 @@ class NecroSpear {
   }
   shatter(world, hit) { // 꽂히면 마른 뼛조각과 탁한 녹회색 기운만 흩어짐
     const x = this.x, y = this.y;
-    for (let k = 0; k < (hit ? 9 : 5); k++) { const a = Math.random() * TAU, sp = 28 + Math.random() * 55; world.effects.part(x, y, Math.cos(a) * sp, Math.sin(a) * sp - 14, { color: k % 3 ? '#a79c84' : '#716b5e', life: 0.42, size: 1.5, size2: 0, drag: 2.8 }); }
+    for (let k = 0; k < (hit ? 9 : 5); k++) { const a = Math.random() * TAU, sp = 28 + Math.random() * 55; world.effects.part(x, y, Math.cos(a) * sp, Math.sin(a) * sp - 14, { color: k % 8 === 0 ? '#663027' : (k % 3 ? '#a79c84' : '#716b5e'), life: 0.42, size: 1.5, size2: 0, drag: 2.8 }); }
     if (!hit) return;
+    for (let k = 0; k < 4; k++) { const a = this.ang + Math.PI + (Math.random() - 0.5) * 1.25, sp = 20 + Math.random() * 22; world.effects.part(x, y, Math.cos(a) * sp, Math.sin(a) * sp - 8, { color: k % 2 ? '#5a251f' : '#79372b', life: 0.28, size: 1.15, size2: 0, drag: 3.4 }); }
     world.effects.ring(x, y, 9, '#aaa087'); world.effects.ring(x, y, 15, '#71806b'); world.effects.impact(x, y, '#8b9279', this.ang);
     for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; world.effects.part(x, y, Math.cos(a) * 42, Math.sin(a) * 28, { color: '#849078', life: 0.32, size: 2, size2: 0, drag: 3, add: true }); }
     world.addShake(0.04, 1.2); SFX.play('hit', 0.06);
@@ -310,6 +315,38 @@ class NecroSpear {
       ctx.fillRect(Math.round(c * k + px * 2.3) - 0.7, Math.round(s * k + py * 2.3) - 0.7, 1.4, 1.4);
       ctx.fillRect(Math.round(c * k - px * 2.3) - 0.7, Math.round(s * k - py * 2.3) - 0.7, 1.4, 1.4);
     } // 갈비뼈처럼 솟은 작은 가시
+
+    // 뼈에 눌어붙은 마른 살점과 힘줄: 멀리서도 시체창의 재질이 읽히도록 작게 배치.
+    ctx.save(); ctx.transform(c, s, -s, c, 0, 0); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    // 자루 중간을 감싼 찢긴 살가죽 조각.
+    ctx.fillStyle = '#3f211d'; ctx.beginPath();
+    ctx.moveTo(-6.2, -1.3); ctx.quadraticCurveTo(-5.3, -4.2, -3.9, -3.1);
+    ctx.quadraticCurveTo(-2.1, -2.3, -2.4, 0.2); ctx.quadraticCurveTo(-3.4, 3.6, -5.2, 2.1);
+    ctx.quadraticCurveTo(-6.7, 1.1, -6.2, -1.3); ctx.fill();
+    ctx.fillStyle = '#71372b'; ctx.beginPath();
+    ctx.moveTo(-5.4, -1.7); ctx.quadraticCurveTo(-4.5, -3.1, -3.5, -1.9);
+    ctx.quadraticCurveTo(-3.1, -0.7, -4.3, 0.1); ctx.quadraticCurveTo(-5.6, 0.5, -5.4, -1.7); ctx.fill();
+    // 창날과 자루가 만나는 부분의 살점 덩어리.
+    ctx.fillStyle = '#49231e'; ctx.beginPath();
+    ctx.moveTo(5.0, -2.0); ctx.quadraticCurveTo(6.0, -4.1, 7.2, -2.3);
+    ctx.quadraticCurveTo(8.8, -1.0, 7.5, 1.0); ctx.quadraticCurveTo(6.3, 3.0, 5.2, 1.5);
+    ctx.quadraticCurveTo(4.1, 0.0, 5.0, -2.0); ctx.fill();
+    ctx.fillStyle = '#82402f'; ctx.beginPath();
+    ctx.moveTo(5.5, -1.8); ctx.quadraticCurveTo(6.3, -3.0, 7.0, -1.7);
+    ctx.quadraticCurveTo(7.6, -0.7, 6.5, 0.0); ctx.quadraticCurveTo(5.4, 0.3, 5.5, -1.8); ctx.fill();
+    // 뼈 표면을 타고 말라붙은 피 얼룩과 가느다란 힘줄.
+    ctx.globalAlpha = 0.9; ctx.strokeStyle = '#59251f'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(7.1, -1.1); ctx.quadraticCurveTo(9.0, -0.1, 10.0, -1.0); ctx.lineTo(12.0, -0.55); ctx.stroke();
+    ctx.strokeStyle = '#873d30'; ctx.lineWidth = 0.65;
+    ctx.beginPath(); ctx.moveTo(7.7, -1.0); ctx.quadraticCurveTo(9.2, -0.35, 11.3, -0.7); ctx.stroke();
+    ctx.strokeStyle = '#633027'; ctx.lineWidth = 1.25;
+    ctx.beginPath(); ctx.moveTo(-2.5, 2.1); ctx.quadraticCurveTo(-0.7, 4.0, 1.0, 2.6); ctx.quadraticCurveTo(2.0, 1.9, 3.2, 2.8); ctx.stroke();
+    ctx.strokeStyle = '#8a4938'; ctx.lineWidth = 0.55;
+    ctx.beginPath(); ctx.moveTo(-1.7, 2.5); ctx.quadraticCurveTo(0.0, 3.35, 1.0, 2.5); ctx.stroke();
+    // 아래로 늘어진 작은 힘줄 한 가닥.
+    ctx.strokeStyle = '#633027'; ctx.lineWidth = 1.05;
+    ctx.beginPath(); ctx.moveTo(3.0, 2.1); ctx.quadraticCurveTo(4.2, 4.8, 5.1, 4.0); ctx.stroke();
+    ctx.restore();
     ctx.restore(); ctx.lineWidth = 1;
   }
 }
