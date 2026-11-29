@@ -28,7 +28,7 @@ const NECRO = {
   corpse: { life: 25, max: 30, pick: 16 },                                                      // 시체: 적이 쓰러진 자리 · 마우스로 고르는 거리
   thrall: { max: 5, hpMul: 20 / 3, dmgMul: 1 }, // [사용자 결정] 부활 부하·정신지배된 적: 체력 6.7배(10배의 2/3) · 공격력은 밸런스 조정으로 원본 그대로 (2배 → 1배)
   lichFeed: { hp: 12, energy: 10 },  // (회복량 20 → 12: 60%)                                                             // [사용자 결정] 리치 계열 패시브: 시체를 쓸 때마다 체력 20 · 에너지 10 회복
-  blast: { r: 64, dmg: 25, hpPct: 0.06 },                                                     // [사용자 결정] 시체 폭발(망령 1차부터 F): 시체 1구를 터뜨려 주변 피해 = 스킬 피해 35 + 그 몬스터 최대 체력의 12%
+  blast: { r: 64, dmg: 25, hpPct: 0.06 },                                                     // [사용자 결정] 시체 폭발(망령 2차 전직부터 G): 시체 1구를 터뜨려 주변 피해
   spear: { count: 3, dmg: 10, speed: 260, range: 200, debuffs: 2 },                             // 리치: 시체 창 3개 · 무작위 디버프 2종
   corpseCast: { cd: 0.45 },                                                                       // 시체 기술 수동·자동 발동 사이 간격
   army: { r: 112, life: 2.6, every: 0.42, dmg: 18, pull: 13, cd: 20 },                           // 망자의 군대: 죽음의 계곡 · 주변 적을 중앙으로 끌며 사령 공격
@@ -39,7 +39,7 @@ const NECRO_DEBUFFS = [
   { type: 'burn', chance: 1, duration: 3, dps: 10 }, { type: 'freeze', chance: 1, duration: 1.6, slow: 0.5 }, { type: 'poison', chance: 1, duration: 4, dps: 12 },
   { type: 'shock', chance: 1, duration: 3 }, { type: 'blind', chance: 1, duration: 3 }, { type: 'curse', chance: 1, duration: 5 }];
 
-// ── 전직 계열 (사령술사 → 1차 → 2차) · looks: 단계마다 실루엣 자체가 바뀌는 외형 (js/art/ratma.js)
+// ── 전직 계열 (사령술사 → 2차 전직 → 3차 전직) · looks: 단계마다 실루엣 자체가 바뀌는 외형 (js/art/ratma.js)
 const NECRO_NONE = { id: 'necro_none', name: '액티브 스킬 없음', desc: '해골 부하 2마리가 늘 따라다니며 싸웁니다', cd: 0.3 };
 JOB_LINES.hero_necromancer = {
   title: '사령의 길 선택',
@@ -48,15 +48,15 @@ JOB_LINES.hero_necromancer = {
     fx: { trail: '#9affd8', trail2: '#3a8a7a', kind: 'mist' },
     skills: [NECRO_NONE,
       { id: 'necro_blast', name: '시체 폭발', desc: 'G: 시체를 터뜨려 주변 적에게 피해 (소비한 몬스터 최대 체력 비례) · V: 자동 사용 전환', cd: 0.3 },
-      { id: 'necro_blast', name: '시체 폭발', desc: 'G: 시체 폭발 · V: 자동 사용 전환 · F: 망자의 군대 — 죽음의 계곡 (적을 끌어모아 사령의 군세로 공격)', cd: 0.3 }],
-    gSkills: [null, null, { id: 'necro_army', name: '망자의 군대', cd: NECRO.army.cd }] }, // F키 궁극 기술
+      { id: 'necro_blast', name: '시체 폭발', desc: 'G: 시체 폭발 · V: 자동 사용 전환 · 3차 전직 F: 망자의 군대 — 죽음의 계곡 (적을 끌어모아 사령의 군세로 공격)', cd: 0.3 }],
+    gSkills: [null, null, { id: 'necro_army', name: '망자의 군대', cd: NECRO.army.cd }] }, // 3차 전직 F 궁극 기술
   lich: { name: '리치', desc: '시체와 저주 · 시체를 창으로 바꾸고, 망자의 땅으로 적을 약화시킴', ranks: ['사령술사', '리치', '불멸의 군주'], color: '#b47aff',
     looks: [{ sprite: 'necro', body: '#24232b', accent: '#c5a66c' }, { sprite: 'necro_lich', body: '#2c2528', accent: '#d6c8a0' }, { sprite: 'necro_lichlord', body: '#17171f', accent: '#e0c77d' }],
     fx: { trail: '#b47aff', trail2: '#5a2a9a', kind: 'crack' },
     skills: [NECRO_NONE,
-      { id: 'necro_spear', name: '시체 창', desc: 'G: 시체 1구를 써서 시체 창 3개 발사 (주변 적 자동 추적 · 무작위 디버프 2종) · 시체 사용 시 체력 12 · 에너지 10 회복 · V: 자동 사용 전환', cd: 0.3 },
-      { id: 'necro_spear', name: '시체 창', desc: 'G: 시체 창 · V: 자동 사용 전환 · F: 망자의 땅 — 얼어붙는 땅 (10초간 적 이동·공격 속도 50% 감소, 받는 피해 50% 증가 · 지속 중 시체 창 시체 소모 없음)', cd: 0.3 }],
-    gSkills: [null, null, { id: 'necro_land', name: '망자의 땅', cd: NECRO.land.cd }] } // F키 궁극 기술
+      { id: 'necro_spear', name: '시체 창', desc: '시체가 생기면 자동으로 1구를 소비해 시체 창 3개 발사 (주변 적 자동 추적 · 무작위 디버프 2종) · 시체 소비 시 체력 12 · 에너지 10 회복', cd: 0.3 },
+      { id: 'necro_spear', name: '망자의 땅', desc: '시체 창은 시체가 생길 때마다 자동 발사 · F: 망자의 땅 — 얼어붙는 땅 (10초간 적 이동·공격 속도 50% 감소, 받는 피해 50% 증가 · 지속 중 시체 창은 시체 소모 없이 자동 발사)', cd: 0.3 }],
+    gSkills: [null, null, { id: 'necro_land', name: '망자의 땅', cd: NECRO.land.cd }] } // 3차 전직 F 궁극 기술
 };
 
 // ── 무기: 시작 무기 1종 + 라트마 고유 무기 8종

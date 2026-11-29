@@ -911,7 +911,24 @@ Player.prototype.ratmaAtkBonus = function () {
     return orig.call(this, amount);
   });
 
-  // ── 네크로맨서 F키: 2차 궁극기 (기존 G 기능을 F로 이동)
+  // 리치는 2차 전직부터 시체 창을 항상 자동 사용한다. 망령의 자동 소비 설정은 V키로 유지한다.
+  wrap('setJob', function (orig, p, line, rank) {
+    const previousLine = p && p.line && p.line.id;
+    const result = orig.call(this, p, line, rank);
+    if (p && p.hero && p.hero.id === NECRO_ID) {
+      if (line && line.id === 'lich' && rank >= 1) {
+        p.necroCorpseAuto = true;
+        p.necroCorpseQ = -1;
+      } else if (line && (line.id === 'lich' || (line.id === 'wraith' && previousLine !== 'wraith'))) {
+        p.necroCorpseAuto = false;
+        p.necroCorpseQueue = [];
+        p.necroCorpseQ = -1;
+      }
+    }
+    return result;
+  });
+
+  // ── 네크로맨서 F키: 3차 궁극기 (기존 G 궁극기 슬롯을 F로 표시)
   const NECRO_SKILLS = new Set(['necro_none', 'necro_blast', 'necro_raise', 'necro_spear', 'necro_grave']);
   wrap('useSkill', function (orig) {
     const p = this.player;
@@ -921,7 +938,7 @@ Player.prototype.ratmaAtkBonus = function () {
     if (!this.zoneRight('job')) { this.effects.text(p.x, p.y - 20, '직업의 권리를 빼앗겼다', '#ffd84a'); return; }
     const say = (t) => { if (!(this.necroSayT > this.time)) { this.necroSayT = this.time + 0.8; this.effects.text(p.x, p.y - 22, t, '#c8c0d8'); } };
     const F = this.necroFSkill(p);
-    if (!F) { say('F 궁극기는 2차 진화 후 사용할 수 있습니다'); return; }
+    if (!F) { say('F 궁극기는 3차 전직 후 사용할 수 있습니다'); return; }
     if ((p.graveCd || 0) > 0) { say(` ${F.name} 대기 ${Math.ceil(p.graveCd)}초`); return; }
     if (F.id === 'necro_army') {
       p.graveCd = F.cd || NECRO.army.cd; this.ultimateFx(p); this.necroArmyOfDead(p);
@@ -993,8 +1010,9 @@ Player.prototype.ratmaAtkBonus = function () {
     L.push({ x: e.x, y: e.y, def: e.def, elite: !!e.elite, maxHp: e.maxHp, damage: e.damage, sHp: e.necroSHp || this.scale.hp, sDmg: e.necroSDmg || this.scale.dmg, t: this.time }); // 죽은 층의 강화 배율 if (L.length > NECRO.corpse.max) L.shift();
     this.effects.part(e.x, e.y - 2, 0, -12, { color: '#d8d0c0', life: 0.5, size: 2, size2: 0, drag: 1 });
     const p = this.player;
-    if (p && p.hero.id === NECRO_ID && p.state !== 'DEAD' && p.line && p.line.id === 'lich' && (p.rank || 0) >= 1 && p.skillId === 'necro_spear' && p.necroCorpseAuto) {
-      // 자동 모드의 리치는 시체가 생기는 순간 큐에 넣어 마우스·대상 거리를 기다리지 않는다.
+    if (p && p.hero.id === NECRO_ID && p.state !== 'DEAD' && p.line && p.line.id === 'lich' && (p.rank || 0) >= 1 && p.skillId === 'necro_spear') {
+      // 리치는 시체 소비가 항상 자동이다. 새 시체는 즉시 발사 대기열에 넣는다.
+      p.necroCorpseAuto = true;
       const c = L[L.length - 1]; p.necroCorpseQueue = p.necroCorpseQueue || [];
       if (!p.necroCorpseQueue.includes(c)) p.necroCorpseQueue.push(c);
     }
@@ -1125,10 +1143,10 @@ Player.prototype.ratmaAtkBonus = function () {
     return { damage: Math.max(5, sum) * NECRO.weaponAtk * mul * this.necroFloor().dmg, mods: p.mods, knockback, minion: true }; // 층수 비례
   };
   // HUD: 소환수 수 (해골 · 골렘 · 부활 부하 · 정신지배 · 시체)
-  G.necroGSkill = function (p) { // 공통 G키 궁극기: 드루이드 연계와 호환하기 위해 기존 API 유지
+  G.necroGSkill = function (p) { // 궁극기 데이터 조회: 기존 API 이름은 호환성을 위해 유지
     if (!p || p.hero.id !== NECRO_ID || !p.line || !p.line.gSkills) return null; return p.line.gSkills[Math.min(2, p.rank || 0)] || null;
   };
-  G.necroFSkill = function (p) { // 네크로맨서의 기존 G 궁극기를 F로 이동
+  G.necroFSkill = function (p) { // 네크로맨서 3차 전직 궁극기를 F키에 연결
     return p && p.hero && p.hero.id === NECRO_ID ? this.necroGSkill(p) : null;
   };
   G.necroHudParts = function (p) {
@@ -1140,7 +1158,7 @@ Player.prototype.ratmaAtkBonus = function () {
     if (p.line && p.line.id === 'wraith' && p.rank >= 2) parts.push(`부하 ${(p.thralls || []).length}/${NECRO.thrall.max}`);
     const ch = mine.filter((a) => a instanceof NecroThrall && a.charm).length; if (ch) parts.push(`지배 ${ch}`);
     const cor = (this.necroCorpses || []).length; if (p.line && p.rank >= 1) parts.push(`시체 ${cor}`);
-    if (p.line && p.rank >= 1) parts.push(p.necroCorpseAuto ? '자동 소비 ON' : '자동 소비 OFF');
+    if (p.line && p.rank >= 1) parts.push(p.line.id === 'lich' ? '시체 창 자동' : p.necroCorpseAuto ? '자동 소비 ON' : '자동 소비 OFF');
     return { text: parts.join(' · '), color: p.line && p.line.id === 'lich' ? '#d0b0ff' : '#9affd8' };
   };
   G.summonTempSkeletons = function (p, n) { for (let i = 0; i < n; i++) this.allies.push(new NecroSkeleton(p.x + randInt(-12, 12), p.y + randInt(4, 12), p, { temp: NECRO.skeleton.tempLife, idx: 9 + i })); }; // 장비 등 추가 소환: 10초 뒤 소멸
@@ -1151,12 +1169,18 @@ Player.prototype.ratmaAtkBonus = function () {
   wrap('update', function (orig, dt) {
     const p = this.player;
     if (p && p.hero.id === NECRO_ID && this.input && !this.overlay) {
-      if (this.input.wasPressed('KeyG')) p.necroCorpseQ = this.time;
+      const autoLich = !!(p.line && p.line.id === 'lich' && p.rank >= 1);
+      if (this.input.wasPressed('KeyG') && !autoLich) p.necroCorpseQ = this.time;
       if (this.input.wasPressed('KeyV')) {
-        p.necroCorpseAuto = !p.necroCorpseAuto;
-        if (!p.necroCorpseAuto) p.necroCorpseQueue = [];
-        this.effects.text(p.x, p.y - 22, '시체 자동 ' + (p.necroCorpseAuto ? 'ON' : 'OFF'), p.necroCorpseAuto ? '#9affd8' : '#a8a0b0');
-        this.effects.ring(p.x, p.y, 18, p.necroCorpseAuto ? '#9affd8' : '#777080');
+        if (autoLich) {
+          p.necroCorpseAuto = true;
+          this.effects.text(p.x, p.y - 22, '시체 창은 자동 발사됩니다', '#d0b0ff');
+        } else {
+          p.necroCorpseAuto = !p.necroCorpseAuto;
+          if (!p.necroCorpseAuto) p.necroCorpseQueue = [];
+          this.effects.text(p.x, p.y - 22, '시체 자동 ' + (p.necroCorpseAuto ? 'ON' : 'OFF'), p.necroCorpseAuto ? '#9affd8' : '#a8a0b0');
+          this.effects.ring(p.x, p.y, 18, p.necroCorpseAuto ? '#9affd8' : '#777080');
+        }
         SFX.play('ui', 0.08);
       }
     }
@@ -1166,14 +1190,20 @@ Player.prototype.ratmaAtkBonus = function () {
     if (this.remotes) for (const R of this.remotes.values()) {
       const p = R.p;
       if (!p || p.hero.id !== NECRO_ID || !R.vin) continue;
-      if (R.vin.wasPressed('KeyG')) p.necroCorpseQ = this.time;
+      const autoLich = !!(p.line && p.line.id === 'lich' && p.rank >= 1);
+      if (R.vin.wasPressed('KeyG') && !autoLich) p.necroCorpseQ = this.time;
       if (R.vin.wasPressed('KeyV')) {
-        p.necroCorpseAuto = !p.necroCorpseAuto;
-        if (!p.necroCorpseAuto) p.necroCorpseQueue = [];
-        this.withPlayer(p, () => {
-          this.effects.text(p.x, p.y - 22, '시체 자동 ' + (p.necroCorpseAuto ? 'ON' : 'OFF'), p.necroCorpseAuto ? '#9affd8' : '#a8a0b0');
-          this.effects.ring(p.x, p.y, 18, p.necroCorpseAuto ? '#9affd8' : '#777080');
-        });
+        if (autoLich) {
+          p.necroCorpseAuto = true;
+          this.withPlayer(p, () => this.effects.text(p.x, p.y - 22, '시체 창은 자동 발사됩니다', '#d0b0ff'));
+        } else {
+          p.necroCorpseAuto = !p.necroCorpseAuto;
+          if (!p.necroCorpseAuto) p.necroCorpseQueue = [];
+          this.withPlayer(p, () => {
+            this.effects.text(p.x, p.y - 22, '시체 자동 ' + (p.necroCorpseAuto ? 'ON' : 'OFF'), p.necroCorpseAuto ? '#9affd8' : '#a8a0b0');
+            this.effects.ring(p.x, p.y, 18, p.necroCorpseAuto ? '#9affd8' : '#777080');
+          });
+        }
       }
     }
     return orig.call(this, dt);
@@ -1187,13 +1217,15 @@ Player.prototype.ratmaAtkBonus = function () {
       owner.necroCorpseCd = Math.max(0, (owner.necroCorpseCd || 0) - dt);
       const remote = owner === p ? null : this.remotes && [...this.remotes.values()].find((R) => R.p === owner);
       const ownerOverlay = owner === p ? this.overlay : remote && remote.overlay;
+      const autoLich = !!(owner.rank >= 1 && owner.line && owner.line.id === 'lich');
+      if (autoLich) { owner.necroCorpseAuto = true; owner.necroCorpseQ = -1; } // 예전 세이브의 자동 OFF 값도 리치에선 무시
       if (owner.state === 'DEAD' || ownerOverlay) continue;
       const runAsOwner = (fn) => owner === this.player || !this.withPlayer ? fn() : this.withPlayer(owner, fn);
-      if (owner.necroCorpseQ > this.time - 0.25) {
+      if (!autoLich && owner.necroCorpseQ > this.time - 0.25) {
         owner.necroCorpseQ = -1;
         runAsOwner(() => this.necroCorpseCast(owner, false));
       }
-      if (owner.necroCorpseAuto && owner.rank >= 1 && owner.line && owner.line.id === 'lich' && owner.skillId === 'necro_spear') {
+      if (autoLich && owner.skillId === 'necro_spear') {
         if (this.necroLandSpearFree(owner)) {
           // 망자의 땅 동안에는 실제 시체 대기열과 분리해 0.45초마다 무료 시체 창을 발사한다.
           if (owner.necroCorpseCd <= 0 && this.time >= (owner.necroCorpseAutoNext || 0)) {
