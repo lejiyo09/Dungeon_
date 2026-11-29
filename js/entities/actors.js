@@ -182,8 +182,8 @@ class Player extends Entity {
         if (custom) spr = { w: custom.w, h: custom.h, n: flip ? custom.f : custom.n };
       }
       if (!spr) spr = heroSprite(deadHero, 0);
-      ctx.save(); ctx.translate(x, y + 3); ctx.rotate(face * Math.PI / 2); ctx.globalAlpha = 0.85;
-      drawBody(() => ctx.drawImage(spr.n, -spr.w / 2, -spr.h / 2), y + 3); ctx.restore(); ctx.globalAlpha = 1; return;
+      ctx.save(); ctx.translate(x, y + 3); ctx.rotate(face * Math.PI / 2); ctx.scale(0.85, 0.85); ctx.globalAlpha = 0.85;
+      ctx.drawImage(spr.n, -spr.w / 2, -spr.h / 2); ctx.restore(); ctx.globalAlpha = 1; return;
     }
     if (this.hurtInvuln > 0 && Math.floor(this.time * 20) % 2 === 0) return;
     const frame = this.moving && this.state !== 'DASH' ? Math.floor(this.time * 8) % 2 : 0;
