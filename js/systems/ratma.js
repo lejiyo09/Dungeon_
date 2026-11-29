@@ -250,18 +250,18 @@ class NecroSpear {
   constructor(x, y, owner, dmg, i) { this.x = x; this.y = y; this.sx = x; this.sy = y; this.owner = owner; this.dmg = dmg; this.i = i; this.t = 0; this.alive = true; this.ang = -Math.PI / 2 + (i - 1) * 0.35; this.tgt = null; this.trail = []; this.flown = false; }
   update(dt, world) {
     const S = NECRO.spear; this.t += dt; const rise = 0.28 + this.i * 0.08;
-    if (this.t < rise) { // 솟아오름: 땅에서 뼈가 비집고 나옴
+    if (this.t < rise) { // 땅속에서 마른 뼈 창이 비집고 솟아오름
       this.y -= 55 * dt;
-      if (Math.random() < 0.7) world.effects.part(this.sx + randInt(-4, 4), this.sy + 2, randInt(-20, 20), -30 - Math.random() * 30, { color: Math.random() < 0.5 ? '#6a5a4a' : '#e8e0d0', life: 0.4, size: 2, size2: 0, drag: 1.5 });
-      if (Math.random() < 0.5) world.effects.part(this.x + randInt(-2, 2), this.y, 0, -10, { color: '#c08aff', life: 0.35, size: 3, size2: 0, drag: 1, add: true });
+      if (Math.random() < 0.62) world.effects.part(this.sx + randInt(-3, 3), this.sy + 2, randInt(-14, 14), -22 - Math.random() * 22, { color: Math.random() < 0.5 ? '#62594b' : '#a59a82', life: 0.34, size: 1.5, size2: 0, drag: 1.7 });
+      if (Math.random() < 0.32) world.effects.part(this.x + randInt(-1, 1), this.y, 0, -7, { color: '#78856c', life: 0.28, size: 1.7, size2: 0, drag: 1.2, add: true });
       return; }
-    if (!this.flown) { this.flown = true; world.effects.ring(this.x, this.y, 9, '#e0c8ff'); SFX.play('magic', 0.08); }
+    if (!this.flown) { this.flown = true; world.effects.ring(this.x, this.y, 6, '#8c9278'); SFX.play('magic', 0.08); }
     if (!this.tgt || !this.tgt.targetable) { let best = null, bd = S.range + 60, taken = world.zones.filter((z) => z instanceof NecroSpear && z !== this && z.tgt).map((z) => z.tgt);
       for (const e of world.enemies) { if (!e.targetable || (e.def.dummy && world.mode !== 'lobby')) continue; const d = Math.hypot(e.x - this.x, e.y - this.y) + (taken.includes(e) ? 40 : 0); if (d < bd) { bd = d; best = e; } }
       this.tgt = best; if (!best) { if (this.t > 1.6) { this.alive = false; this.shatter(world, false); } return; } }
     const e = this.tgt, want = Math.atan2(e.y - this.y, e.x - this.x), df = Math.atan2(Math.sin(want - this.ang), Math.cos(want - this.ang)); this.ang += clamp(df, -11 * dt, 11 * dt);
-    this.x += Math.cos(this.ang) * S.speed * dt; this.y += Math.sin(this.ang) * S.speed * dt; this.trail.push([this.x, this.y]); if (this.trail.length > 12) this.trail.shift();
-    for (let k = 0; k < 2; k++) world.effects.part(this.x - Math.cos(this.ang) * 8 + randInt(-2, 2), this.y - Math.sin(this.ang) * 8 + randInt(-2, 2), -Math.cos(this.ang) * 30 + randInt(-10, 10), -Math.sin(this.ang) * 30 + randInt(-10, 10), { color: k ? '#b47aff' : '#f0e0ff', life: 0.35, size: k ? 3 : 2, size2: 0, drag: 2, add: true }); // 혼불 꼬리
+    this.x += Math.cos(this.ang) * S.speed * dt; this.y += Math.sin(this.ang) * S.speed * dt; this.trail.push([this.x, this.y]); if (this.trail.length > 9) this.trail.shift();
+    for (let k = 0; k < 2; k++) world.effects.part(this.x - Math.cos(this.ang) * 6 + randInt(-1, 1), this.y - Math.sin(this.ang) * 6 + randInt(-1, 1), -Math.cos(this.ang) * 22 + randInt(-7, 7), -Math.sin(this.ang) * 22 + randInt(-7, 7), { color: k ? '#74816b' : '#a99f87', life: 0.28, size: k ? 1.7 : 1.2, size2: 0, drag: 2.4, add: k === 1 }); // 잿빛 뼛가루 꼬리
     if (Math.hypot(e.x - this.x, e.y - this.y) < e.radius + 4) {
       const pool = shuffled(NECRO_DEBUFFS).slice(0, S.debuffs);
       world.damageEnemy(e, { damage: this.dmg, mods: this.owner.mods, knockback: 5, status: pool[0] }, Math.cos(this.ang), Math.sin(this.ang));
@@ -269,28 +269,47 @@ class NecroSpear {
       this.alive = false; this.shatter(world, true); }
     if (this.t > 3.2) { this.alive = false; this.shatter(world, false); }
   }
-  shatter(world, hit) { // 꽂힘: 뼈 파편 + 보랏빛 영혼 폭발
+  shatter(world, hit) { // 꽂히면 마른 뼛조각과 탁한 녹회색 기운만 흩어짐
     const x = this.x, y = this.y;
-    for (let k = 0; k < (hit ? 12 : 6); k++) { const a = Math.random() * TAU, sp = 40 + Math.random() * 80; world.effects.part(x, y, Math.cos(a) * sp, Math.sin(a) * sp - 20, { color: k % 3 ? '#e8e0d0' : '#9a9284', life: 0.5, size: 2, size2: 0, drag: 2.5 }); }
+    for (let k = 0; k < (hit ? 9 : 5); k++) { const a = Math.random() * TAU, sp = 28 + Math.random() * 55; world.effects.part(x, y, Math.cos(a) * sp, Math.sin(a) * sp - 14, { color: k % 3 ? '#a79c84' : '#716b5e', life: 0.42, size: 1.5, size2: 0, drag: 2.8 }); }
     if (!hit) return;
-    world.effects.ring(x, y, 14, '#ffffff'); world.effects.ring(x, y, 22, '#b47aff'); world.effects.impact(x, y, '#e0c8ff', this.ang);
-    for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; world.effects.part(x, y, Math.cos(a) * 60, Math.sin(a) * 40, { color: '#c08aff', life: 0.4, size: 3, size2: 0, drag: 3, add: true }); }
-    world.addShake(0.05, 1.5); SFX.play('hit', 0.06);
+    world.effects.ring(x, y, 9, '#aaa087'); world.effects.ring(x, y, 15, '#71806b'); world.effects.impact(x, y, '#8b9279', this.ang);
+    for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; world.effects.part(x, y, Math.cos(a) * 42, Math.sin(a) * 28, { color: '#849078', life: 0.32, size: 2, size2: 0, drag: 3, add: true }); }
+    world.addShake(0.04, 1.2); SFX.play('hit', 0.06);
   }
   render(ctx) {
-    const rising = !this.flown, c = Math.cos(this.ang), s = Math.sin(this.ang), x = this.x, y = this.y, L = 13, T = this.t;
-    if (rising) { // 땅 균열
-      ctx.save(); ctx.translate(this.sx, this.sy + 3); ctx.scale(1, 0.4); ctx.globalAlpha = 0.8; ctx.strokeStyle = '#c08aff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, 6 + T * 20, 0, TAU); ctx.stroke(); ctx.restore(); ctx.lineWidth = 1; }
-    ctx.save(); ctx.globalCompositeOperation = 'lighter'; // 혼불 꼬리 · 창 둘레 빛
-    for (let k = 1; k < this.trail.length; k++) { const [x0, y0] = this.trail[k - 1], [x1, y1] = this.trail[k], f = k / this.trail.length; ctx.globalAlpha = 0.6 * f; ctx.strokeStyle = '#a060ff'; ctx.lineWidth = 1 + f * 4; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
-    ctx.globalAlpha = 0.35 + 0.15 * Math.sin(T * 30); ctx.fillStyle = '#b47aff'; ctx.beginPath(); ctx.arc(x + c * 4, y + s * 4, 7, 0, TAU); ctx.fill();
-    ctx.globalAlpha = 0.5; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x + c * 9, y + s * 9, 2.5, 0, TAU); ctx.fill(); ctx.restore();
-    const seg = (w, col, a0, a1) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x + c * a0, y + s * a0); ctx.lineTo(x + c * a1, y + s * a1); ctx.stroke(); };
-    seg(5, OUTLINE, -L, L - 2); seg(3, '#e8e0d0', -L + 1, L - 3); seg(1, '#ffffff', -L + 2, L - 6);                         // 뼈 자루
-    const px = -s, py = c; ctx.fillStyle = OUTLINE; ctx.beginPath(); ctx.moveTo(x + c * (L + 5), y + s * (L + 5)); ctx.lineTo(x + c * (L - 4) + px * 4, y + s * (L - 4) + py * 4); ctx.lineTo(x + c * (L - 4) - px * 4, y + s * (L - 4) - py * 4); ctx.closePath(); ctx.fill(); // 촉 외곽
-    ctx.fillStyle = '#d8a0ff'; ctx.beginPath(); ctx.moveTo(x + c * (L + 3), y + s * (L + 3)); ctx.lineTo(x + c * (L - 3) + px * 2.5, y + s * (L - 3) + py * 2.5); ctx.lineTo(x + c * (L - 3) - px * 2.5, y + s * (L - 3) - py * 2.5); ctx.closePath(); ctx.fill(); // 보랏빛 촉
-    for (const k of [-4, 3]) { ctx.fillStyle = '#e8e0d0'; ctx.fillRect(Math.round(x + c * k + px * 3) - 1, Math.round(y + s * k + py * 3) - 1, 2, 2); ctx.fillRect(Math.round(x + c * k - px * 3) - 1, Math.round(y + s * k - py * 3) - 1, 2, 2); } // 가시 (갈비뼈 마디)
-    ctx.lineWidth = 1;
+    const rising = !this.flown, c = Math.cos(this.ang), s = Math.sin(this.ang), x = this.x, y = this.y, L = 9.5, T = this.t;
+    if (rising) { // 작은 땅 균열
+      ctx.save(); ctx.translate(this.sx, this.sy + 2); ctx.scale(0.72, 0.34); ctx.globalAlpha = 0.56; ctx.strokeStyle = '#78836d'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(0, 0, 5 + T * 13, 0, TAU); ctx.stroke(); ctx.restore(); ctx.lineWidth = 1; }
+    // 기존보다 약 28% 작은 실루엣. 재질은 보라빛 마법이 아닌 낡고 마른 뼈.
+    ctx.save(); ctx.translate(x, y); ctx.scale(0.72, 0.72);
+    for (let k = 1; k < this.trail.length; k++) {
+      const [x0, y0] = this.trail[k - 1], [x1, y1] = this.trail[k], f = k / this.trail.length;
+      ctx.globalAlpha = 0.25 * f; ctx.strokeStyle = '#68745f'; ctx.lineWidth = 0.8 + f * 2;
+      ctx.beginPath(); ctx.moveTo(x0 - x, y0 - y); ctx.lineTo(x1 - x, y1 - y); ctx.stroke();
+    }
+    ctx.globalAlpha = 0.14 + 0.06 * Math.sin(T * 24); ctx.fillStyle = '#77836b';
+    ctx.beginPath(); ctx.arc(c * 3, s * 3, 4.5, 0, TAU); ctx.fill();
+    ctx.globalAlpha = 0.3; ctx.fillStyle = '#aaa087';
+    ctx.beginPath(); ctx.arc(c * 6.5, s * 6.5, 1.2, 0, TAU); ctx.fill();
+    const seg = (w, col, a0, a1) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(c * a0, s * a0); ctx.lineTo(c * a1, s * a1); ctx.stroke(); };
+    seg(4, OUTLINE, -L, L - 2); seg(2.4, '#817866', -L + 1, L - 3); seg(0.8, '#b0a58b', -L + 2, L - 6); // 누렇게 바랜 뼈 자루
+    const px = -s, py = c;
+    ctx.fillStyle = OUTLINE; ctx.beginPath();
+    ctx.moveTo(c * (L + 4), s * (L + 4));
+    ctx.lineTo(c * (L - 3) + px * 3.2, s * (L - 3) + py * 3.2);
+    ctx.lineTo(c * (L - 3) - px * 3.2, s * (L - 3) - py * 3.2);
+    ctx.closePath(); ctx.fill(); // 뾰족하게 깎인 뼈 촉 외곽
+    ctx.fillStyle = '#928873'; ctx.beginPath();
+    ctx.moveTo(c * (L + 2.5), s * (L + 2.5));
+    ctx.lineTo(c * (L - 3) + px * 1.8, s * (L - 3) + py * 1.8);
+    ctx.lineTo(c * (L - 3) - px * 1.8, s * (L - 3) - py * 1.8);
+    ctx.closePath(); ctx.fill();
+    for (const k of [-3, 2.5]) { ctx.fillStyle = '#a69b83';
+      ctx.fillRect(Math.round(c * k + px * 2.3) - 0.7, Math.round(s * k + py * 2.3) - 0.7, 1.4, 1.4);
+      ctx.fillRect(Math.round(c * k - px * 2.3) - 0.7, Math.round(s * k - py * 2.3) - 0.7, 1.4, 1.4);
+    } // 갈비뼈처럼 솟은 작은 가시
+    ctx.restore(); ctx.lineWidth = 1;
   }
 }
 // ── 묘지 (불멸의 군주): 10초 · 2초마다 자폭 해골 2~4 · 주변 일반 적 30% 정신지배 (보스 면역)
@@ -1091,7 +1110,7 @@ Player.prototype.ratmaAtkBonus = function () {
   G.necroSpears = function (p, c, freeCast = false) { // 리치: 시체 1개 또는 망자의 땅 무료 발사 → 시체 창 3개
     if (!freeCast) this.necroUseCorpse(c); const S = NECRO.spear;
     for (let i = 0; i < S.count; i++) this.zones.push(new NecroSpear(c.x + (i - 1) * 7, c.y, p, this.skillDmg(S.dmg), i));
-    this.effects.ring(c.x, c.y, 14, '#d8d0c0'); for (let i = 0; i < 10; i++) this.effects.part(c.x + randInt(-6, 6), c.y + 2, randInt(-30, 30), -50, { color: i % 2 ? '#e8e0d0' : '#b47aff', life: 0.5, size: 2, size2: 0, drag: 2 });
+    this.effects.ring(c.x, c.y, 10, '#8c9278'); for (let i = 0; i < 8; i++) this.effects.part(c.x + randInt(-4, 4), c.y + 2, randInt(-22, 22), -36, { color: i % 2 ? '#a99f87' : '#77836b', life: 0.38, size: 1.5, size2: 0, drag: 2.2 });
     SFX.play('magic', 0.15);
   };
   G.necroArmyOfDead = function (p) { // 망자의 군대: 죽음의 계곡
