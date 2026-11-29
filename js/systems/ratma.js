@@ -16,11 +16,25 @@ function ratmaSave(sv) {
   if (typeof R.step !== 'number') R.step = 0;
   if (!Array.isArray(R.got)) R.got = [];
   R.rematchWins = R.rematchWins | 0; R.hardWins = R.hardWins | 0; R.phantomWins = R.phantomWins | 0;
-  if (!R.cleaned2) { R.cleaned2 = true; // [사용자 결정] 사령 기사 계열·라트마의 인내 삭제 — 예전 저장 정리
+  let renamed = false;
+  const renameWeapon = (id) => {
+    const next = RATMA_WEAPON_RENAMES[id] || id;
+    if (next !== id) renamed = true;
+    return next;
+  };
+  for (const k of ['armory', 'discovered']) if (Array.isArray(sv[k])) {
+    const next = Array.from(new Set(sv[k].map(renameWeapon)));
+    if (next.length !== sv[k].length || next.some((id, i) => id !== sv[k][i])) { sv[k] = next; renamed = true; }
+  }
+  const got = Array.from(new Set(R.got.map(renameWeapon)));
+  if (got.length !== R.got.length || got.some((id, i) => id !== R.got[i])) { R.got = got; renamed = true; }
+  if (sv.loadout) sv.loadout = renameWeapon(sv.loadout);
+  if (!R.cleaned2) { R.cleaned2 = true; // 구버전 전직 데이터만 정리하고, 인내 무기 보유 기록은 고뇌로 이전
     const gone = (id) => RATMA_REMOVED_WEAPONS.includes(id);
     for (const k of ['armory', 'discovered']) if (Array.isArray(sv[k])) sv[k] = sv[k].filter((id) => !gone(id));
     R.got = R.got.filter((id) => !gone(id)); if (gone(sv.loadout)) sv.loadout = null;
     if (R.line === 'knight') R.line = 'lich'; if (sv.lineChoice && sv.lineChoice[NECRO_ID] === 'knight') delete sv.lineChoice[NECRO_ID]; }
+  if (renamed) writeSave(sv);
   return R;
 }
 function isRatmaUnique(def) { return !!(def && (def.unique || def.ratma)); }
@@ -663,12 +677,16 @@ class NecroAura {
       ctx.beginPath(); ctx.arc(0, 0, 9, t * 1.5, t * 1.5 + 4.5); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, 6, -t * 2, -t * 2 + 3.6); ctx.stroke();
       ctx.restore();
     }
-    if (w && w.ratma === 'insight') for (let i = 0; i < 2; i++) { const a = t * 3 + i * Math.PI; ctx.globalAlpha = 0.85; ctx.fillStyle = i ? '#e0c8ff' : '#b070ff'; ctx.fillRect(Math.round(x + Math.cos(a) * 11) - 1, Math.round(y - 4 + Math.sin(a) * 5) - 1, 2, 2); } // 지팡이 주변을 도는 영혼
-    if (w && w.ratma === 'anguish' && typeof game !== 'undefined') { ctx.globalAlpha = 0.35; ctx.strokeStyle = '#7affc0'; // 플레이어와 소환수 사이의 영혼 연결선
-      for (const a of game.allies) if (a instanceof NecroWraith && a.owner === P && a.tag === 'anguish') { ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.quadraticCurveTo((x + a.x) / 2, Math.min(y, a.y) - 14 + Math.sin(t * 4) * 3, a.x, a.y - 2); ctx.stroke(); } }
-    if (w && w.ratma === 'record') { const k = Math.min(1, (P.ratmaRecord || 0) / RATMA_FX.record.need); // 떠다니는 기록 페이지 · 기록이 쌓일수록 밝아짐
-      for (let i = 0; i < 3; i++) { const a = t * 1.2 + i * TAU / 3; ctx.globalAlpha = 0.35 + 0.55 * k; ctx.fillStyle = '#ffe9a0'; ctx.fillRect(Math.round(x + Math.cos(a) * 13) - 2, Math.round(y - 8 + Math.sin(a) * 4) - 1, 3, 4); }
-      ctx.globalAlpha = 0.15 + 0.45 * k; ctx.fillStyle = '#ffe9a0'; ctx.beginPath(); ctx.arc(x + P.aim.x * 10, y - 1 + P.aim.y * 8, 3 + 3 * k, 0, TAU); ctx.fill(); }
+    if (w && w.ratma === 'insight') { // 분석 중인 표식: 세 개의 청록 룬이 지팡이 주변을 공전
+      for (let i = 0; i < 3; i++) { const a = t * 2.1 + i * TAU / 3; ctx.globalAlpha = 0.45 + 0.4 * Math.sin(t * 4 + i); ctx.fillStyle = i === 1 ? '#eafff5' : '#9affd8'; ctx.save(); ctx.translate(Math.round(x + Math.cos(a) * 12), Math.round(y - 4 + Math.sin(a) * 5)); ctx.rotate(a); ctx.fillRect(-1, -2, 2, 4); ctx.restore(); }
+    }
+    if (w && w.ratma === 'anguish' && typeof game !== 'undefined') { // 고뇌를 받은 망령과 플레이어를 잇는 붉은 실
+      ctx.globalAlpha = 0.42; ctx.strokeStyle = '#a45d6a'; ctx.lineWidth = 1;
+      for (const a of game.allies) if (a instanceof NecroWraith && a.owner === P && a.tag === 'anguish') { ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.quadraticCurveTo((x + a.x) / 2, Math.min(y, a.y) - 14 + Math.sin(t * 4) * 3, a.x, a.y - 2); ctx.stroke(); }
+    }
+    if (w && w.ratma === 'record') { const k = Math.min(1, (P.ratmaRecord || 0) / RATMA_FX.record.hits); // 공격 기록이 쌓일수록 페이지가 선명해짐
+      for (let i = 0; i < 3; i++) { const a = -t * 1.2 + i * TAU / 3; ctx.globalAlpha = 0.3 + 0.6 * k; ctx.fillStyle = '#d8c49a'; ctx.fillRect(Math.round(x + Math.cos(a) * 13) - 2, Math.round(y - 8 + Math.sin(a) * 4) - 1, 4, 3); }
+      ctx.globalAlpha = 0.12 + 0.42 * k; ctx.strokeStyle = '#d8c49a'; ctx.beginPath(); ctx.arc(x + P.aim.x * 10, y - 1 + P.aim.y * 8, 3 + 4 * k, 0, TAU); ctx.stroke(); }
     if (w && w.ratma === 'lantern') { ctx.globalAlpha = 0.3 + 0.15 * Math.sin(t * 6); ctx.fillStyle = '#9affe8'; ctx.beginPath(); ctx.arc(x + P.aim.x * 11, y + P.aim.y * 8, 4, 0, TAU); ctx.fill(); }
     ctx.restore(); ctx.globalAlpha = 1;
   }
@@ -904,26 +922,7 @@ Player.prototype.ratmaAtkBonus = function () {
     if (p.hero.id === NECRO_ID && !enemy.def.boss && !enemy.def.master && !enemy.necroCharmed) this.necroAddCorpse(enemy);
     const lw = enemy.lastWeapon, w = p.weapon && p.weapon.def, now = this.time;
     if (enemy.necroBurstUntil > now) this.explodeAt(enemy.x, enemy.y, 44, { color: '#b47aff', hurtEnemies: true, src: { damage: this.skillDmg(30), mods: p.mods, knockback: 5 } }); // 저주 폭발: 저주받은 적이 터짐
-    // 라트마의 이해: 저주받은 적 처치 → 영혼 파편 · 5마리마다 영혼 폭발
-    if (w && w.ratma === 'insight' && enemy.curse > 0) {
-      const F = RATMA_FX.insight, mods = weaponMods(p, p.weapon);
-      for (let i = 0; i < F.shards; i++) { const a = i / F.shards * TAU + Math.random() * 0.4; this.projectiles.push(new Projectile({ x: enemy.x, y: enemy.y, dx: Math.cos(a), dy: Math.sin(a), speed: 220, range: 140, damage: w.damage * F.shardMult, pierce: 0, knockback: 1, mods, color: '#d8b0ff', size: 2, homing: 5, weaponId: 'ratma_shard' })); }
-      p.insightKills = (p.insightKills || 0) + 1;
-      if (p.insightKills >= F.burstNeed) { p.insightKills = 0;
-        this.zones.push(new RatmaSigil(enemy.x, enemy.y, F.burstR, '#b070ff', 1));
-        this.explodeAt(enemy.x, enemy.y, F.burstR, { color: '#b070ff', hurtEnemies: true, src: { damage: w.damage * F.burstMult, mods, knockback: 8, status: { type: 'curse', chance: 1, duration: 4 } } });
-        this.effects.rays(enemy.x, enemy.y, '#d8b0ff', 14, F.burstR, 0.6); this.effects.text(enemy.x, enemy.y - 24, '죽음의 문장', '#d8b0ff', true); this.addShake(0.2, 4); SFX.play('explode', 0.08); }
-    }
-    // 라트마의 기록: 어느 칸에 있든 기록 (사용 조건 없음)
-    const rec = p.weapons.find((x) => x.def.ratma === 'record');
-    if (rec) { const F = RATMA_FX.record, b = p.ratmaRecord || 0; p.ratmaRecord = b + (boss ? F.boss : enemy.elite ? F.elite : F.kill);
-      if (p.ratmaRecord >= F.need) { p.ratmaRecord = 0; const mods = weaponMods(p, rec);
-        this.explodeAt(p.x, p.y, F.r, { color: '#ffe9a0', hurtEnemies: true, src: { damage: rec.def.damage * F.mult, mods, knockback: 6, status: { type: 'freeze', chance: 1, duration: F.slow, slow: 0.5 } } });
-        this.effects.rays(p.x, p.y - 4, '#ffe9a0', 18, F.r, 0.8); this.effects.ring(p.x, p.y, F.r, '#fff4c0');
-        for (let i = 0; i < 14; i++) { const a = Math.random() * TAU; this.effects.part(p.x, p.y - 6, Math.cos(a) * 70, Math.sin(a) * 50 - 20, { color: i % 2 ? '#ffe9a0' : '#c08aff', life: 0.9, size: 2, size2: 0, drag: 1.5, add: true }); } // 영혼 문자
-        this.effects.text(p.x, p.y - 28, '생사의 기록', '#ffe9a0', true); SFX.play('solomon', 0.3);
-        if (this.allies.some((a) => a.alive && a.owner === p)) { p.recordBuffUntil = p.time + F.minionDur; this.effects.text(p.x, p.y - 38, '소환수 공명 — 공격력 +20%', '#c08aff'); } }
-    }
+    // 라트마의 이해·기록은 무기 적중 시 발동한다. 처치 훅에서는 중복 집계하지 않는다.
     // 망자의 서약: 처치 시 공격력 +4% (5초, 최대 5) · 5중첩에서 처치하면 영혼 파동
     if (lw && w && w.ratma === 'oath' && lw === w.id) { const F = RATMA_FX.oath; if (!(p.oathUntil > p.time)) p.oathN = 0;
       if (p.oathN >= F.max) { this.explodeAt(enemy.x, enemy.y, F.waveR, { color: '#9affd0', hurtEnemies: true, src: { damage: w.damage * F.waveMult, mods: weaponMods(p, p.weapon), knockback: 6 } }); this.effects.ring(enemy.x, enemy.y, F.waveR, '#9affd0'); this.effects.text(enemy.x, enemy.y - 20, '영혼 파동', '#9affd0'); }
@@ -943,19 +942,43 @@ Player.prototype.ratmaAtkBonus = function () {
     let mult = 1;
     if (key === 'crown') { const F = RATMA_FX.crown; if (enemy.def.boss) mult *= 1 + F.boss + (enemy.hp < enemy.maxHp * F.low ? F.lowBonus : 0); else if (enemy.elite) mult *= 1 + F.elite; }
     if (key === 'lantern' && p && p.lanternBoostUntil > now) mult *= RATMA_FX.lantern.mult;
+    if (key === 'insight' && p && enemy.ratmaInsightOwner === p && enemy.ratmaInsightOpenUntil > now) mult *= 1 + RATMA_FX.insight.bonus;
     if (enemy.necroLandUntil > now) mult *= NECRO.land.damageTaken;
     const hp0 = enemy.hp; let res;
     if (mult !== 1 && typeof src.damage === 'number') { const d0 = src.damage; src.damage = d0 * mult; try { res = orig.call(this, enemy, src, kx, ky, opts); } finally { src.damage = d0; } }
     else res = orig.call(this, enemy, src, kx, ky, opts);
     if (!key || !p || p.state === 'DEAD') return res;
     const dealt = Math.max(0, hp0 - Math.max(0, enemy.hp));
-    if (key === 'anguish' && dealt > 0) { // 적중 지점에 작은 망령 (6초 · 최대 3 · 공격력 45%)
-      const F = RATMA_FX.anguish, inst = p.weapons.find((x) => x.def.id === wid), mine = this.allies.filter((a) => a instanceof NecroWraith && a.owner === p && a.tag === 'anguish' && a.alive);
-      while (mine.length >= F.max) { const o = mine.shift(); o.alive = false; o.life = 0; }
-      const wm = () => weaponMods(p, inst || { def, lv: 0 });
-      this.allies.push(new NecroWraith(enemy.x, enemy.y - 6, p, { dmg: def.damage * F.atk, life: F.life, skill: false, wmods: wm, rate: F.rate, small: true, tag: 'anguish', idx: mine.length,
-        onEnd: (world, wr) => { world.explodeAt(wr.x, wr.y, F.waveR, { color: '#7affc0', hurtEnemies: true, src: { damage: def.damage * F.waveMult, mods: wm(), knockback: 3 } }); world.effects.ring(wr.x, wr.y, F.waveR, '#c08aff'); } }));
-      this.effects.ring(enemy.x, enemy.y, 10, '#7affc0');
+    if (dealt <= 0) return res;
+    if (key === 'insight') { // 같은 대상을 분석해 약점 해독
+      const F = RATMA_FX.insight, exposed = enemy.ratmaInsightOwner === p && enemy.ratmaInsightOpenUntil > now;
+      if (!exposed) {
+        if (enemy.ratmaInsightOwner !== p || !(enemy.ratmaInsightUntil > now)) enemy.ratmaInsightHits = 0;
+        enemy.ratmaInsightOwner = p; enemy.ratmaInsightHits = (enemy.ratmaInsightHits || 0) + 1;
+        enemy.ratmaInsightUntil = now + F.window;
+        if (enemy.ratmaInsightHits >= F.hits) {
+          enemy.ratmaInsightHits = 0; enemy.ratmaInsightOpenUntil = now + F.expose;
+          this.effects.ring(enemy.x, enemy.y, enemy.radius + 8, '#9affd8');
+          this.effects.text(enemy.x, enemy.y - enemy.radius - 12, '약점 해독', '#cffff0', true);
+          this.effects.part(enemy.x, enemy.y - 4, 0, -16, { color: '#9affd8', life: 0.45, size: 2.5, size2: 0, drag: 1, add: true });
+        }
+      }
+    }
+    if (key === 'record') { // 실제 적중 피해를 기록해 일정 횟수마다 재현
+      const F = RATMA_FX.record;
+      p.ratmaRecord = (p.ratmaRecord || 0) + 1;
+      p.ratmaRecordDamage = Math.min(def.damage * F.hits * 2, (p.ratmaRecordDamage || 0) + dealt);
+      if (p.ratmaRecord >= F.hits) {
+        const echo = Math.min(p.ratmaRecordDamage * F.echoMult, def.damage * F.maxMult);
+        p.ratmaRecord = 0; p.ratmaRecordDamage = 0;
+        const neutralMods = { attackBonus: 0, critChance: 0, critMultiplier: 1, damageMult: 1 };
+        this.explodeAt(enemy.x, enemy.y, F.r, { color: '#d8c49a', hurtEnemies: true,
+          src: { damage: echo, mods: neutralMods, knockback: 4, status: { type: 'freeze', chance: 1, duration: F.slow, slow: 0.35 } } });
+        this.effects.ring(enemy.x, enemy.y, F.r, '#d8c49a'); this.effects.rays(enemy.x, enemy.y, '#f2e6c8', 14, F.r, 0.65);
+        for (let i = 0; i < 12; i++) { const a = Math.random() * TAU; this.effects.part(enemy.x, enemy.y - 5, Math.cos(a) * 58, Math.sin(a) * 42 - 14, { color: i % 3 ? '#d8c49a' : '#92764e', life: 0.72, size: 2, size2: 0, drag: 1.5 }); }
+        this.effects.text(enemy.x, enemy.y - 24, '기록 재현', '#f2e6c8', true); SFX.play('solomon', 0.22);
+        if (this.allies.some((a) => a.alive && a.owner === p)) { p.recordBuffUntil = p.time + F.minionDur; this.effects.text(p.x, p.y - 38, '기록 공명 — 소환수 공격력 +15%', '#d8c49a'); }
+      }
     }
     if (key === 'balance' && dealt > 0) { const F = RATMA_FX.balance;
       if (p.hp <= p.maxHp * F.hp && !(p.balHpAt > now)) { const h = Math.round(p.maxHp * F.heal); p.hp = Math.min(p.maxHp, p.hp + h); p.balHpAt = now + F.cd; this.effects.heal(p.x, p.y); this.effects.text(p.x, p.y - 22, `균형 +${h}`, '#9affd0'); }
@@ -964,13 +987,41 @@ Player.prototype.ratmaAtkBonus = function () {
     return res;
   });
 
-  // ── 피해 (플레이어가 받는): 라트마의 인내 '죽음을 견디는 자' · 경계의 왕관 대가 ──
+  // ── 피해 (플레이어가 받는): 라트마의 고뇌 '받은 고통의 반향' · 경계의 왕관 대가 ──
   wrap('damagePlayer', function (orig, amount) {
     const p = this.player, w = p && p.weapon && p.weapon.def, now = this.time;
-    if (p && w && p.state !== 'DEAD') {
-      if (w.ratma === 'crown' && !this.enemies.some((e) => e.alive && e.def.boss)) amount = Math.round(amount * (1 + RATMA_FX.crown.taken));
+    if (p && w && p.state !== 'DEAD' && w.ratma === 'crown' && !this.enemies.some((e) => e.alive && e.def.boss)) {
+      amount = Math.round(amount * (1 + RATMA_FX.crown.taken));
     }
-    return orig.call(this, amount);
+    const hp0 = p ? p.hp : 0, shield0 = p ? p.shield : 0;
+    const result = orig.call(this, amount);
+    if (p && w && w.ratma === 'anguish' && p.state !== 'DEAD') {
+      const taken = Math.max(0, hp0 - p.hp) + Math.max(0, shield0 - p.shield);
+      if (taken > 0) {
+        const F = RATMA_FX.anguish, threshold = Math.max(1, p.maxHp * F.chargeHp);
+        p.ratmaAnguishCharge = Math.min(threshold * F.maxWraiths, (p.ratmaAnguishCharge || 0) + taken);
+        let active = this.allies.filter((a) => a instanceof NecroWraith && a.owner === p && a.tag === 'anguish' && a.alive);
+        const nearby = this.enemies.some((e) => e.targetable && (!(e.def && e.def.dummy) || this.mode === 'lobby') && Math.hypot(e.x - p.x, e.y - p.y) <= F.range + e.radius);
+        while (p.ratmaAnguishCharge >= threshold && active.length < F.maxWraiths && nearby) {
+          p.ratmaAnguishCharge -= threshold;
+          const inst = p.weapon, wm = () => weaponMods(p, inst || { def: w, lv: 0 });
+          const wr = new NecroWraith(p.x, p.y - 7, p, {
+            dmg: w.damage * F.atk, life: F.life, skill: false, wmods: wm, rate: F.rate,
+            small: true, tag: 'anguish', idx: active.length, color: '#a45d6a', color2: '#e0a0a7',
+            onEnd: (world, ghost) => {
+              world.explodeAt(ghost.x, ghost.y, F.waveR, { color: '#9b5361', hurtEnemies: true,
+                src: { damage: w.damage * F.waveMult, mods: wm(), knockback: 4, minion: true } });
+              world.effects.ring(ghost.x, ghost.y, F.waveR, '#d59aa2');
+              world.effects.text(ghost.x, ghost.y - 18, '고통의 반향', '#d59aa2');
+            }
+          });
+          this.allies.push(wr); active.push(wr);
+          this.effects.ring(p.x, p.y, 22, '#a45d6a'); this.effects.text(p.x, p.y - 28, '고뇌가 망령으로 깨어났다', '#d59aa2');
+        }
+        if (p.ratmaAnguishCharge > 0) this.effects.ring(p.x, p.y, 15 + 4 * Math.min(1, p.ratmaAnguishCharge / threshold), '#713744');
+      }
+    }
+    return result;
   });
 
   // 리치는 2차 전직부터 시체 창을 항상 자동 사용한다. 망령의 자동 소비 설정은 V키로 유지한다.
@@ -1024,20 +1075,24 @@ Player.prototype.ratmaAtkBonus = function () {
     this.guildEvent('skills'); SFX.play('skill');
   });
   G.necroBestAutoCorpse = function (p) {
-    const corpses = this.necroCorpses || [], enemies = this.enemies.filter((e) => e.targetable && !(e.def && e.def.dummy));
+    const corpses = this.necroCorpses || [], enemies = this.enemies.filter((e) => e.targetable && (!(e.def && e.def.dummy) || this.mode === 'lobby'));
     let best = null, bestScore = -Infinity;
     const blast = p.skillId === 'necro_blast';
     const raise = p.line && p.line.id === 'wraith' && p.skillId === 'necro_raise';
-    const radius = raise ? 300 : blast ? NECRO.blast.r : NECRO.spear.range;
+    const spear = p.line && p.line.id === 'lich' && p.skillId === 'necro_spear';
+    const radius = raise ? 300 : blast ? NECRO.blast.r : NECRO.spear.range + 60;
     for (const c of corpses) {
       let score = raise ? 0.2 / (1 + Math.hypot(c.x - p.x, c.y - p.y) / 300) : 0;
-      let nearest = Infinity;
+      let nearest = Infinity, hasSpearTarget = false;
       for (const e of enemies) {
         const d = Math.hypot(e.x - c.x, e.y - c.y);
         nearest = Math.min(nearest, d);
+        if (spear && d <= radius) hasSpearTarget = true;
         if (blast && d <= radius + e.radius) score += e.def.boss ? 3.5 : e.elite ? 1.8 : 1;
         else if (!blast && d <= radius + e.radius) score += (e.def.boss ? 3 : e.elite ? 1.7 : 1) / (1 + d / 180);
       }
+      // 리치 시체 창은 추적 가능한 적이 사정거리 안에 있을 때만 시체를 선택한다.
+      if (spear && !hasSpearTarget) continue;
       if (!blast && nearest < radius + 24) score += 1 / (1 + nearest / 100);
       score -= Math.max(0, this.time - c.t) * 0.015;
       if (score > bestScore) { bestScore = score; best = c; }
@@ -1048,6 +1103,12 @@ Player.prototype.ratmaAtkBonus = function () {
     return !!(p && p.hero.id === NECRO_ID && p.state !== 'DEAD'
       && p.line && p.line.id === 'lich' && p.skillId === 'necro_spear'
       && (p.necroLandSpearUntil || 0) > this.time);
+  };
+  G.necroHasSpearTarget = function (c, p) {
+    if (!c || !p || p.state === 'DEAD') return false;
+    const reach = NECRO.spear.range + 60;
+    return this.enemies.some((e) => e.targetable && (!(e.def && e.def.dummy) || this.mode === 'lobby')
+      && Math.hypot(e.x - c.x, e.y - c.y) <= reach);
   };
   G.necroFreeSpearOrigin = function (p) {
     const mw = this.mouseWorld(), dx = mw.x - p.x, dy = mw.y - p.y;
@@ -1075,8 +1136,9 @@ Player.prototype.ratmaAtkBonus = function () {
       if (active >= NECRO.thrall.max) return false;
       if (!this.necroRaiseTemporary(p, c)) return false;
     } else if (p.line && p.line.id === 'wraith' && p.skillId === 'necro_blast') this.necroBlast(p, c); // 구버전 세이브 호환
-    else if (p.line && p.line.id === 'lich' && p.skillId === 'necro_spear') this.necroSpears(p, c, freeSpear);
-    else return false;
+    else if (p.line && p.line.id === 'lich' && p.skillId === 'necro_spear') {
+      if (!this.necroSpears(p, c, freeSpear)) return false;
+    } else return false;
     p.necroCorpseCd = NECRO.corpseCast.cd;
     p.necroCorpseAutoNext = this.time + 0.08;
     this.guildEvent('skills');
@@ -1099,7 +1161,7 @@ Player.prototype.ratmaAtkBonus = function () {
     for (const c of L) { const d = Math.hypot(c.x - mw.x, c.y - mw.y); if (d < bd) { bd = d; best = c; } } return best;
   };
   G.necroUseCorpse = function (c) { const L = this.necroCorpses || []; const i = L.indexOf(c); if (i >= 0) L.splice(i, 1);
-    const p = this.player; if (p && p.hero.id === NECRO_ID && p.state !== 'DEAD' && p.line && p.line.id === 'lich') { const F = NECRO.lichFeed; // 리치 계열 패시브: 시체 소비 → 체력 20 · 에너지 10
+    const p = this.player; if (p && p.hero.id === NECRO_ID && p.state !== 'DEAD' && p.line && p.line.id === 'lich') { const F = NECRO.lichFeed; // 리치 계열 패시브: 시체 소비 → 체력·에너지 회복
       p.hp = Math.min(p.maxHp, p.hp + F.hp); p.energy = Math.min(p.maxEnergy, p.energy + F.energy); this.effects.text(p.x, p.y - 22, `+${F.hp}`, '#7be36b'); this.effects.part(c.x, c.y - 2, (p.x - c.x) * 2, (p.y - c.y) * 2, { color: '#c08aff', life: 0.5, size: 2, size2: 0, drag: 1, add: true }); } };
   G.necroCorpseNearMouse = function (r) { const mw = this.mouseWorld(); let best = null, bd = r; for (const c of this.necroCorpses || []) { const d = Math.hypot(c.x - mw.x, c.y - mw.y); if (d < bd) { bd = d; best = c; } } return best; };
   G.necroGraveCorpse = function (x, y) { // 묘지에서 솟는 시체: 이 필드 몬스터 중 하나 (망자의 군주와는 계열이 달라 부활엔 안 쓰임)
@@ -1145,11 +1207,15 @@ Player.prototype.ratmaAtkBonus = function () {
     this.effects.text(c.x, c.y - 18, '10초 부활', '#9affd8'); SFX.play('solomon', 0.2);
     return true;
   };
-  G.necroSpears = function (p, c, freeCast = false) { // 리치: 시체 1개 또는 망자의 땅 무료 발사 → 시체 창 3개
-    if (!freeCast) this.necroUseCorpse(c); const S = NECRO.spear;
+  G.necroSpears = function (p, c, freeCast = false) { // 리치: 유효 대상이 있을 때만 시체를 소비해 시체 창 3개 발사
+    if (!this.necroHasSpearTarget(c, p)) return false;
+    if (!freeCast && !(this.necroCorpses || []).includes(c)) return false;
+    if (!freeCast) this.necroUseCorpse(c);
+    const S = NECRO.spear;
     for (let i = 0; i < S.count; i++) this.zones.push(new NecroSpear(c.x + (i - 1) * 7, c.y, p, this.skillDmg(S.dmg), i));
     this.effects.ring(c.x, c.y, 10, '#8c9278'); for (let i = 0; i < 8; i++) this.effects.part(c.x + randInt(-4, 4), c.y + 2, randInt(-22, 22), -36, { color: i % 2 ? '#a99f87' : '#77836b', life: 0.38, size: 1.5, size2: 0, drag: 2.2 });
     SFX.play('magic', 0.15);
+    return true;
   };
   G.necroArmyOfDead = function (p) { // 망자의 군대: 죽음의 계곡
     const mw = this.mouseWorld(), dx = mw.x - p.x, dy = mw.y - p.y, d = Math.hypot(dx, dy) || 1, k = Math.min(1, 220 / d);
@@ -1340,19 +1406,23 @@ Player.prototype.ratmaAtkBonus = function () {
       if (autoLich && owner.skillId === 'necro_spear') {
         if (this.necroLandSpearFree(owner)) {
           // 망자의 땅 동안에는 실제 시체 대기열과 분리해 0.45초마다 무료 시체 창을 발사한다.
-          if (owner.necroCorpseCd <= 0 && this.time >= (owner.necroCorpseAutoNext || 0)) {
+          const origin = this.necroFreeSpearOrigin(owner);
+          if (owner.necroCorpseCd <= 0 && this.time >= (owner.necroCorpseAutoNext || 0) && this.necroHasSpearTarget(origin, owner)) {
             owner.necroCorpseCd = NECRO.corpseCast.cd;
             owner.necroCorpseAutoNext = this.time + NECRO.corpseCast.cd;
-            runAsOwner(() => this.necroSpears(owner, this.necroFreeSpearOrigin(owner), true));
+            runAsOwner(() => this.necroSpears(owner, origin, true));
           }
         } else {
           const Q = owner.necroCorpseQueue || (owner.necroCorpseQueue = []), L = this.necroCorpses || [];
           // 자동 ON 시 기존 시체도 큐에 넣고, 이미 소비·만료된 항목은 건너뛴다.
           for (const c of L) if (!Q.includes(c)) Q.push(c);
           while (Q.length && !L.includes(Q[0])) Q.shift();
-          if (Q.length && this.time >= (owner.necroCorpseAutoNext || 0)) {
-            const c = Q.shift(); owner.necroCorpseAutoNext = this.time + 0.08;
-            runAsOwner(() => this.necroSpears(owner, c));
+          if (Q.length && this.time >= (owner.necroCorpseAutoNext || 0) && this.necroHasSpearTarget(Q[0], owner)) {
+            const c = Q[0];
+            // 발사가 성공한 경우에만 큐에서 제거한다. 적이 없으면 시체를 보존해 두었다가 사정거리 안에 적이 생기면 사용한다.
+            if (runAsOwner(() => this.necroSpears(owner, c))) {
+              Q.shift(); owner.necroCorpseAutoNext = this.time + 0.08;
+            }
           }
         }
       } else if (autoWraith && owner.skillId === 'necro_raise' && this.time >= (owner.necroCorpseAutoNext || 0) && owner.necroCorpseCd <= 0) {

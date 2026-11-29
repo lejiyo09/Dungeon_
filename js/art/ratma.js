@@ -105,9 +105,9 @@ PIX.boss_ratma = { tint: '#48285c', w: 36, h: 40, pal: { k: '#160c1c', d: '#301a
 // 라트마 고유 무기 + 사령의 지팡이 (오른쪽을 향하게, p = 손잡이)
 Object.assign(WPIX, {
   necrostaff: { auto: true, p: [3, 2], pal: { w: '#e8e4d8' }, rows: ['...........ww..', 'ddddddddddwkwo.', '...........ww..'] },
-  ratma_insight: { auto: true, p: [3, 3], pal: { w: '#f0e8ff', v: '#b070ff', V: '#5a2a9a' }, rows: ['............V.V..', '...........VvvvV.', 'aaaaaaaaaaaVvwvV', '...........VvvvV.', '............V.V..', '..........o......', '.................'] },
-  ratma_anguish: { auto: true, p: [3, 3], pal: { w: '#e8fff8', t: '#7affc0', T: '#2a8a6a' }, rows: ['...........T.T.T.', '..........TtttttT', 'aaaaaaaaaaTtwtwtT', '..........TtttttT', '...........T.T.T.'] },
-  ratma_record: { auto: true, p: [2, 3], pal: { p: '#f4ecd8', P: '#c8b890', y: '#e0c060', o: '#ffe9a0' }, rows: ['......yyyyyyy.', '...nn.yppppPy.', 'nnnnnnypopoPy.', '...nn.yppppPy.', '......yyyyyyy.'] },
+  ratma_insight: { auto: true, p: [3, 3], pal: { t: '#9affd8', T: '#267d70', w: '#f2fff8', g: '#c3e4c8' }, rows: ['............T.T..', '...........TtttT.', '..........TtwwttT', 'aaaaaaaaaaTtwwTtT.', '..........TtwwttT', '...........TtttT.', '............T.T..', '.............g...'] },
+  ratma_anguish: { auto: true, p: [3, 3], pal: { r: '#b96d79', R: '#54252e', w: '#d8bdba', t: '#8b3c4a' }, rows: ['...........R.R..', '..........RrrR..', '.........RrrwR...', 'aaaaaaaaaRrrR....', '.........RrR.....', '........RrR......', '.......ww........'] },
+  ratma_record: { auto: true, p: [2, 3], pal: { p: '#f4e9ce', P: '#907b5a', y: '#c8a55a', o: '#fff0bb', b: '#453b35' }, rows: ['............yyyyy..', '...........PppppPy.', 'aaaaaaaaaaPpoypPy.', '..........PpbybPy.', '..........PppppPy.', '...........yyyyy..'] },
   ratma_balance: { auto: true, p: [2, 3], pal: { t: '#9affd0', v: '#c08aff', w: '#ffffff' }, rows: ['.......m.....', '..cccccmccc..', '.naaaaamaaaat', '.nbbbbbbbbv..', '.gg..........', '.gg..........'] },
   ratma_oath: { auto: true, p: [2, 2], pal: { t: '#9affd0', T: '#3a7a6a', w: '#e0fff4' }, rows: ['..m...............', 'eemTaaaaaaaaaaaat.', 'eemTwwwwwwwwwwwtt.', '..m...............'] },
   ratma_lantern: { auto: true, p: [2, 3], pal: { t: '#9affe8', w: '#ffffff' }, rows: ['........nnn..', '.......nottn.', 'ddddddddotwtn', '.......nottn.', '........nnn..'] },
