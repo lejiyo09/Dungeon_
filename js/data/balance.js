@@ -20,6 +20,21 @@ const BALANCE = {
   // 상점 (스테이지마다 가격 +inflate)
   shopInflate: 0.06,
   shopPrice: { common: 20, uncommon: 35, rare: 55, epic: 85, legendary: 130, hp: 15, energy: 12 },
+  shopRefresh: { base: 35, step: 25, max: 3 }, // 상점 새로고침: 1회차 35골드, 이후 25골드씩 증가, 최대 3회
+  // 보물방 상자 외형별 장비 보상 확률
+  treasureChest: [
+    { content: 'weapon', weight: 55 }, // 기본: 장비 1개
+    { content: 'double', weight: 25 }, // 복수: 장비 2개
+    { content: 'rare', weight: 15 }, // 희귀 이상
+    { content: 'epic', weight: 5 } // 영웅 이상
+  ],
+  chestReward: { gold: [16, 28], energy: [3, 5], energyValue: 8, hp: [16, 24], bigGold: [30, 45], bigEnergy: [5, 7], bigHp: [30, 45] },
+  // 보스 그로기: CC 기술은 크게, 일반 피해도 조금씩 게이지를 채움
+  bossStagger: {
+    duration: 4.5, damageMult: 1.2, hitBase: 0.18, hitDamageScale: 0.08, hitDamageCap: 2,
+    ccInterval: 0.32,
+    cc: { stun: 18, chain: 18, slow: 12, blind: 10, shock: 12, para: 12, trap: 18 }
+  },
   // 로비 무기고 해금 가격
   armoryPrice: { common: 80, uncommon: 160, rare: 320, epic: 600, legendary: 1100 },
   // 무기 드롭 가중치 (영웅은 월드마다 +epicPerWorld, 전설은 +legendaryPerWorld)

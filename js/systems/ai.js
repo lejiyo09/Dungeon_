@@ -1432,9 +1432,31 @@ function updateEnemy(e, dt, world) {
   if (e.preyT > 0) e.preyT -= dt; if (e.paraImmT > 0) e.paraImmT -= dt; if (e.shockStackT > 0) { e.shockStackT -= dt; if (e.shockStackT <= 0) e.shockStacks = 0; } /* 함정: 사냥터 각인 · 재마비 방지 · 감전 중첩 */
   if (e.paraT > 0) { e.paraT -= dt; if (Math.random() < 0.3) world.effects.lightning(e.x + randInt(-8, 8), e.y - 14, e.x + randInt(-6, 6), e.y); if (e.paraT <= 0) world.effects.burst(e.x, e.y - 4, '#bfe8ff', 6); } /* 마비 중 아크 → 끝날 때 전기 파편 */
   if (e.kingWeakT > 0) e.kingWeakT = Math.max(0, e.kingWeakT - dt);
-  if (e.def.ccImmune) { e.stunT = 0; if (!(e.trChain && e.chainT > 0)) { e.chainT = 0; e.trChain = false; } /* [사용자 결정] 보구 사슬은 절반 시간만큼 묶임 */ e.slow = 0; e.blind = 0; e.shock = 0; } /* 아서 왕: 모든 행동 방해 면역 (덫·경직·사슬·빙결·둔화·실명·감전) */
-  if (e.stunT > 0) { e.stunT -= dt; return; } // 엑스칼리버 빛에 맞아 경직
-  if (e.chainT > 0) { e.chainT -= dt; return; } // 황금 사슬에 묶임: 이동·공격 정지 (지속 피해는 계속)
+  if (e.def.boss) {
+    const C = BALANCE.bossStagger;
+    e.staggerCCCd = Math.max(0, (e.staggerCCCd || 0) - dt);
+    if (e.staggerT > 0) {
+      e.staggerT = Math.max(0, e.staggerT - dt);
+      e.stagger = 100 * e.staggerT / C.duration; // 그로기 시간에 맞춰 게이지가 감소
+      e.stunT = 0; e.paraT = 0; e.chainT = 0; e.chainMax = 0; e.trChain = false;
+      e.slow = 0; e.slowK = 1; e.blind = 0; e.shock = 0;
+      if (e.staggerT > 0) return; // 그로기 중에는 보스의 행동을 멈춘다.
+      e.stagger = 0; e.setState('CHASE');
+      world.effects.text(e.x, e.y - e.radius - 12, '그로기 회복', '#bfe8ff');
+    } else {
+      let cc = 0;
+      if (e.stunT > 0) { e.stunT = 0; cc = Math.max(cc, C.cc.stun); }
+      if (e.paraT > 0) { e.paraT = 0; cc = Math.max(cc, C.cc.para); }
+      if (e.chainT > 0) { e.chainT = 0; e.chainMax = 0; e.trChain = false; cc = Math.max(cc, C.cc.chain); }
+      if (e.slow > 0) { e.slow = 0; e.slowK = 1; cc = Math.max(cc, C.cc.slow); }
+      if (e.blind > 0) { e.blind = 0; cc = Math.max(cc, C.cc.blind); }
+      if (e.shock > 0) { e.shock = 0; cc = Math.max(cc, C.cc.shock); }
+      if (cc > 0) world.addBossStagger(e, cc, true); // 한 번의 기술에 포함된 CC는 중복 합산하지 않는다.
+    }
+  } else {
+    if (e.stunT > 0) { e.stunT -= dt; return; } // 일반 적의 경직
+    if (e.chainT > 0) { e.chainT -= dt; return; } // 일반 적의 사슬 속박
+  }
   const sdt = dt * e.speedMul; // 빙결 시 이동/행동 모두 느려짐
   e.stateTime += sdt;
   const p = world.player;

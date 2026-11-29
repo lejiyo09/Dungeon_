@@ -42,12 +42,29 @@ class Pickup {
 class Chest {
   constructor(x, y, content) { this.x = x; this.y = y; this.content = content; this.open = false; this.radius = 20; }
   label() { return this.open ? null : '[E] 상자 열기'; }
-  get labelColor() { return '#ffd84a'; }
+  get labelColor() { return this.content === 'epic' ? '#ffd84a' : this.content === 'rare' ? '#c080ff' : this.content === 'double' ? '#7ad0ff' : '#ffd84a'; }
   interact(game) { this.open = true; game.openChest(this); }
   render(ctx) {
     const x = Math.round(this.x), y = Math.round(this.y);
     ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x - 8, y + 6, 16, 2);
     drawSprite(ctx, getSprite(this.open ? 'chest_open' : 'chest'), x, y + 7);
+    if (!this.open) {
+      const styles = {
+        weapon: { color: '#c89a40', marks: 1 },
+        double: { color: '#7ad0ff', marks: 2 },
+        rare: { color: '#c080ff', marks: 3 },
+        epic: { color: '#ffd84a', marks: 4 },
+        challenge: { color: '#ff8a50', marks: 3 },
+        boss: { color: '#ff5a7a', marks: 4 },
+        loot: { color: '#9fe89f', marks: 1 }
+      };
+      const st = styles[this.content] || styles.weapon;
+      ctx.fillStyle = st.color; ctx.fillRect(x - 6, y + 8, 12, 2);
+      ctx.fillRect(x - 1, y + 4, 2, 2);
+      for (let i = 0; i < st.marks; i++) ctx.fillRect(x - Math.floor((st.marks - 1) * 2 / 2) + i * 2, y + 1, 1, 1);
+      if (this.content === 'double') { ctx.fillRect(x - 5, y - 1, 2, 2); ctx.fillRect(x + 3, y - 1, 2, 2); }
+      if (this.content === 'rare' || this.content === 'epic') { ctx.fillRect(x - 1, y - 3, 2, 2); ctx.fillRect(x - 1, y + 3, 2, 2); }
+    }
   }
 }
 
@@ -218,7 +235,7 @@ class UpgradeAnvil {
 
 class ShopItem {
   constructor(x, y, kind, price, def) { this.x = x; this.y = y; this.kind = kind; this.price = price; this.def = def || null; this.sold = false; this.radius = 16; this.seed = Math.random() * 3; this.t = 0; }
-  get name() { return this.kind === 'weapon' ? this.def.name : this.kind === 'hp' ? '체력 물약 (+40)' : '에너지 물약 (+120)'; }
+  get name() { return this.kind === 'weapon' ? this.def.name : this.kind === 'hp' ? '체력 물약 (+40)' : '마나 물약 (+120)'; }
   label() { return this.sold ? null : `[E] 구매: ${this.name} (${this.price}골드)`; }
   get labelColor() { return this.kind === 'weapon' ? RARITY_COLOR[this.def.rarity] : '#ffd84a'; }
   interact(game) { game.buy(this); }
@@ -497,14 +514,24 @@ function weaponStatLine(d) {
 }
 
 class Merchant {
-  constructor(x, y) { this.x = x; this.y = y; this.t = 0; this.radius = 0; }
-  label() { return null; }
+  constructor(x, y, room = null) { this.x = x; this.y = y; this.room = room; this.t = 0; this.radius = 18; this.refreshCount = 0; }
+  label(game) {
+    const price = game.shopRefreshCost(this);
+    return price == null ? null : `[E] 상품 새로고침 (${price}골드)`;
+  }
+  get labelColor() { return '#7ad0ff'; }
+  interact(game) { game.refreshShop(this); }
   render(ctx, game) {
     this.t = game.time;
     ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(Math.round(this.x) - 6, Math.round(this.y) + 6, 12, 2);
     drawSprite(ctx, getSprite('merchant'), Math.round(this.x), Math.round(this.y) + 7);
     const p = game.player;
-    if (Math.hypot(p.x - this.x, p.y - this.y) < 60) hudText(ctx, '어서 오세요!', Math.round(this.x), Math.round(this.y) - 24, '#9fe89f', 'center', 8);
+    if (Math.hypot(p.x - this.x, p.y - this.y) < 60) {
+      hudText(ctx, '어서 오세요!', Math.round(this.x), Math.round(this.y) - 24, '#9fe89f', 'center', 8);
+      const price = game.shopRefreshCost(this);
+      if (price != null) hudText(ctx, `[E] 새로고침 ${price}G`, Math.round(this.x), Math.round(this.y) - 15, '#7ad0ff', 'center', 7);
+      else hudText(ctx, '재입고 완료', Math.round(this.x), Math.round(this.y) - 15, '#888', 'center', 7);
+    }
   }
 }
 

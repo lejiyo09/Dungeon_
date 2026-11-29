@@ -1124,7 +1124,7 @@ class Game {
     const s = map.startRoom, sp = map.tileCenter(s.cx, s.cy), p = this.player;
     p.x = sp.x; p.y = sp.y; p.state = 'NORMAL'; p.shield = p.maxShield;
     const tr = map.roomOf('treasure');
-    if (tr) { const c = map.tileCenter(tr.cx, tr.cy); this.props.push(new Chest(c.x, c.y, 'weapon')); }
+    if (tr) { const c = map.tileCenter(tr.cx, tr.cy); this.props.push(new Chest(c.x, c.y, this.rollTreasureChestType())); }
     const shop = map.roomOf('shop');
     if (shop) this.stockShop(shop);
     this.stockSpecialRooms(map);
@@ -1191,16 +1191,43 @@ class Game {
     this.showBanner('도전!', `강화된 정예 몬스터 ${BALANCE.specialRooms.challenge.waves}번의 습격을 버티세요`, '#ff7a7a'); SFX.play('boss'); this.addShake(0.2, 3);
     this.activateRoom(r);
   }
-  stockShop(room) {
+  shopRefreshCost(merchant) {
+    const R = BALANCE.shopRefresh, count = merchant ? merchant.refreshCount || 0 : 0;
+    if (count >= R.max) return null;
+    return Math.round((R.base + R.step * count) * (1 + BALANCE.shopInflate * this.stageIndex));
+  }
+  refreshShop(merchant) {
+    if (!merchant || !merchant.room) return;
+    const price = this.shopRefreshCost(merchant), p = this.player;
+    if (price == null) { this.effects.text(p.x, p.y - 18, '더 이상 새로고침할 수 없습니다', '#aaa'); SFX.play('deny'); return; }
+    if (this.gold < price) { this.effects.text(p.x, p.y - 18, '골드가 부족합니다', '#ff7070'); SFX.play('deny'); return; }
+    this.gold -= price;
+    merchant.refreshCount++;
+    this.props = this.props.filter((o) => !(o instanceof ShopItem));
+    this.stockShop(merchant.room, merchant);
+    this.effects.ring(merchant.x, merchant.y, 28, '#7ad0ff');
+    this.effects.text(merchant.x, merchant.y - 26, '상품 새로고침!', '#7ad0ff', true);
+    SFX.play('buy');
+  }
+  stockShop(room, merchant = null) {
     const m = this.map, inflate = 1 + BALANCE.shopInflate * this.stageIndex;
-    const mc = m.tileCenter(room.cx, room.y0 + 1); this.props.push(new Merchant(mc.x, mc.y));
-    this.props.push(new UpgradeAnvil(mc.x + 40, mc.y + 4, 1, 0)); // 상점 강화대
-    const w1 = this.randomWeaponDef(0, [], true), w2 = this.randomWeaponDef(0, [w1.id], true); // 상점은 영웅·전설 확률을 소폭 높임
-    const items = [['weapon', w1], ['weapon', w2 !== w1 ? w2 : null], ['hp'], ['energy']].filter(([k, d]) => k !== 'weapon' || d);
+    const mc = m.tileCenter(room.cx, room.y0 + 1);
+    if (!merchant) {
+      merchant = new Merchant(mc.x, mc.y, room);
+      this.props.push(merchant);
+      this.props.push(new UpgradeAnvil(mc.x + 40, mc.y + 4, 1, 0)); // 상점 강화대
+    } else merchant.room = room;
+    const weapons = [];
+    for (let i = 0; i < 3; i++) {
+      const def = this.randomWeaponDef(0, weapons.map((d) => d.id), true);
+      if (def) weapons.push(def);
+    }
+    const items = weapons.map((def) => ['weapon', def]).concat([['hp'], ['energy']]);
+    const offsets = [-5, -3, 0, 3, 5];
     items.forEach(([kind, def], i) => {
-      const c = m.tileCenter(room.cx - 4 + i * 3 - (i >= 2 ? 0 : 0), room.cy + 1);
+      const c = m.tileCenter(room.cx + offsets[i], room.cy + 1);
       const price = Math.round(BALANCE.shopPrice[kind === 'weapon' ? def.rarity : kind] * inflate);
-      this.props.push(new ShopItem(c.x + (i >= 2 ? 8 : 0), c.y, kind, price, def));
+      this.props.push(new ShopItem(c.x, c.y, kind, price, def));
     });
   }
   reviveRun() {
@@ -2498,7 +2525,8 @@ class Game {
     const owned = new Set(this.player.weapons.map((w) => w.def.id).concat(exclude)), RANK = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
     const eligible = DATA_WEAPONS.filter((d) => d.rarity !== 'common' && RANK.indexOf(d.rarity) >= minRank && !d.questOnly && !d.unique); /* 고유 무기(라트마 등)는 일반 드롭·상점·진열대·행운의 기계 후보에서 제외 — 지정된 이벤트로만 지급 */
     let pool = eligible.filter((d) => !owned.has(d.id));
-    if (!pool.length) pool = eligible; // 같은 등급 후보가 모두 보유 중이어도 등급 조건은 유지
+    if (!pool.length) pool = eligible.filter((d) => !exclude.includes(d.id)); // 보유 무기는 허용하되 같은 진열대 안의 중복은 피함
+    if (!pool.length) pool = eligible; // 후보가 1개뿐인 경우에만 마지막 수단으로 중복 허용
     if (!pool.length) return null;
     // 상점 전용 보정: 고급 -0.35%p, 희귀 -0.25%p를 영웅 +0.5%p / 전설 +0.1%p로 이동
     const T = BALANCE.rarityByWorld, baseRow = T[Math.min(this.worldIdx, T.length - 1)], row = baseRow.slice();
@@ -2508,10 +2536,14 @@ class Game {
     const rar = avail.length ? weightedPick(avail, (x) => x.w).r : pool[0].rarity;
     return pick(pool.filter((d) => d.rarity === rar));
   }
+  rollTreasureChestType() {
+    const pool = BALANCE.treasureChest || [{ content: 'weapon', weight: 1 }];
+    return weightedPick(pool, (x) => x.weight).content;
+  }
   openChest(c) {
     this.effects.burst(c.x, c.y - 6, '#ffd84a', 10);
     if (this.areaId && this.mode === 'dungeon' && this.zoneRight('arms')) this.rollChainShard(c); /* 무기의 권리를 되찾은 뒤: 상자는 원래대로 (조각은 계속) */
-    if (this.areaId && this.mode === 'dungeon' && !this.zoneRight('arms')) { /* [사용자 결정] 바빌로니아 귀환길: '무기의 권리'를 되찾기 전엔 상자에서 무기 대신 체력·에너지·골드만 */
+    if (this.areaId && this.mode === 'dungeon' && !this.zoneRight('arms')) { /* 바빌로니아 귀환길: 무기의 권리를 되찾기 전엔 자원만 */
       const big = c.content === 'challenge' || c.content === 'boss', coins = big ? randInt(12, 18) : randInt(6, 10);
       for (let i = 0; i < coins; i++) this.pickups.push(new Pickup('coin', c.x, c.y));
       for (let i = 0; i < (big ? 8 : 5); i++) this.pickups.push(new Pickup('energy', c.x, c.y, { value: 10 }));
@@ -2519,12 +2551,28 @@ class Game {
       this.rollChainShard(c);
       return;
     }
-    if (c.content === 'weapon' || c.content === 'challenge') this.pickups.push(new Pickup('weapon', c.x, c.y + 14, { def: this.randomWeaponDef(c.content === 'challenge' ? 2 : 0), still: true }));
-    else {
-      for (let i = 0; i < randInt(4, 8); i++) this.pickups.push(new Pickup('coin', c.x, c.y));
-      for (let i = 0; i < 4; i++) this.pickups.push(new Pickup('energy', c.x, c.y, { value: 8 }));
-      if (Math.random() < 0.4) this.pickups.push(new Pickup('hp', c.x, c.y, { value: 20 }));
+    const R = BALANCE.chestReward, big = c.content === 'challenge' || c.content === 'boss';
+    // 상자는 장비와 함께 골드·에너지(마나)·체력을 기본 보상으로 지급한다.
+    const goldRange = big ? R.bigGold : R.gold, goldTotal = randInt(goldRange[0], goldRange[1]);
+    const coinCount = big ? 8 : 6, eachGold = Math.floor(goldTotal / coinCount), extraGold = goldTotal % coinCount;
+    for (let i = 0; i < coinCount; i++) this.pickups.push(new Pickup('coin', c.x, c.y, { value: eachGold + (i < extraGold ? 1 : 0) }));
+    const energyCount = randInt(big ? R.bigEnergy[0] : R.energy[0], big ? R.bigEnergy[1] : R.energy[1]);
+    for (let i = 0; i < energyCount; i++) this.pickups.push(new Pickup('energy', c.x, c.y, { value: R.energyValue }));
+    this.pickups.push(new Pickup('hp', c.x, c.y, { value: randInt(big ? R.bigHp[0] : R.hp[0], big ? R.bigHp[1] : R.hp[1]) }));
+
+    let weaponCount = 0, minRank = 0;
+    if (c.content === 'weapon') weaponCount = 1;
+    else if (c.content === 'double') weaponCount = 2;
+    else if (c.content === 'rare' || c.content === 'challenge' || c.content === 'boss') { weaponCount = 1; minRank = 2; }
+    else if (c.content === 'epic') { weaponCount = 1; minRank = 3; }
+    const exclude = [];
+    for (let i = 0; i < weaponCount; i++) {
+      const def = this.randomWeaponDef(minRank, exclude);
+      if (!def) break;
+      exclude.push(def.id);
+      this.pickups.push(new Pickup('weapon', c.x + (i - (weaponCount - 1) / 2) * 12, c.y + 14, { def, still: true }));
     }
+    if (weaponCount > 0 && this.effects) this.effects.text(c.x, c.y - 24, weaponCount > 1 ? '복수 보상!' : minRank === 3 ? '영웅 이상!' : minRank === 2 ? '희귀 이상!' : '장비 발견!', minRank >= 3 ? '#ffd84a' : minRank === 2 ? '#c080ff' : '#9fe89f', true);
   }
   // 무기 강화: 성공하면 +1 (실패해도 단계 유지, 비용만 듦)
   upgradeCost(w, discount = 1) { const U = BALANCE.upgrade; return Math.round(U.base * (w.lv + 1) * U.rarityMult[w.def.rarity] * (1 + BALANCE.shopInflate * this.stageIndex) * discount * (1 - (this.player.hero.upgradeDiscount || 0))); }
@@ -2582,6 +2630,7 @@ class Game {
   damageEnemy(enemy, src, kx, ky, opts = {}) {
     if (enemy.negateT > 0) { if (!(enemy.negMsgT > this.time)) { this.effects.text(enemy.x, enemy.y - enemy.radius - 8, enemy.fortress ? '막힘' : '부정', enemy.fortress ? '#e8ecff' : '#d8f0ff'); enemy.negMsgT = this.time + 0.35; } return; } /* 가레스의 부정: 모든 피해 무효 */
     let base = src.damage;
+    if (enemy.def.boss && enemy.staggerT > 0) base *= BALANCE.bossStagger.damageMult; // 그로기 중 받는 피해 증가
     { const wid = src.weaponId || (src.wdef && src.wdef.id) || (src.srcId && String(src.srcId).startsWith('weapon_') ? src.srcId : null); if (wid) enemy.lastWeapon = wid; } /* 마지막으로 때린 무기 (칭호 '근본' 집계) */
     if (src.trap) { if (enemy.preyT > 0 && !src.corpse && !src.pct) base *= 1 + BALANCE.TRAP.prey.bonus; if (enemy.def.boss) base *= src.equip ? BALANCE.TRAP.equipBossMult : BALANCE.TRAP.bossMult; } /* 덫 장비·망자의 파수기: 사냥터 각인 +20% · 보스에게는 배율 (보스전 최강 방지) */
     if (src.treasure) base *= this.treasureBossMult(enemy); /* 공격형 보구: 심층 보스는 절반 */
@@ -2607,6 +2656,10 @@ class Game {
     const wasFrozen = enemy.slow > 0; // 이 타격 '이전'의 빙결 상태 (산산조각 판정용)
     const { amount, crit } = rollDamage(base, src.mods);
     if (!enemy.takeHit(amount)) return;
+    if (enemy.def.boss && enemy.alive) {
+      const G = BALANCE.bossStagger;
+      this.addBossStagger(enemy, G.hitBase + Math.min(G.hitDamageCap, amount / enemy.maxHp * 100) * G.hitDamageScale);
+    }
     if (src.prey) enemy.preyT = BALANCE.TRAP.prey.dur; /* 사냥터 각인 (중첩 없이 시간만 갱신) */
     if (src.shockStack && enemy.alive) this.applyShock(enemy); /* 감전 누적 */
     if (!enemy.alive && enemy.huntT > 0 && enemy.huntOwner) { const o = enemy.huntOwner, left = enemy.huntT; o.skillCooldown *= 0.5; enemy.huntT = 0; /* 사냥꾼의 표적: 쓰러지면 쿨타임 절반 + 남은 시간만큼 가까운 다음 강한 적에게 옮겨 감 */
@@ -2878,8 +2931,13 @@ class Game {
   }
   dotDamage(e, amount, color) {
     if (!e.targetable) return;
-    const a = Math.max(1, Math.round(amount));
-    e.takeHit(a);
+    const staggered = e.def.boss && e.staggerT > 0;
+    const a = Math.max(1, Math.round(amount * (staggered ? BALANCE.bossStagger.damageMult : 1)));
+    const hit = e.takeHit(a);
+    if (hit && e.def.boss && e.alive) {
+      const G = BALANCE.bossStagger;
+      this.addBossStagger(e, G.hitBase + Math.min(G.hitDamageCap, a / e.maxHp * 100) * G.hitDamageScale);
+    }
     this.effects.text(e.x, e.y - 12, String(a), color);
     if (e.def.dummy) this.dpsLog.push({ t: this.time, a });
     if (!e.alive) this.onEnemyKilled(e);
@@ -3001,24 +3059,49 @@ class Game {
     if (this.map.isSolidAt(tx, ty) || tx < 0 || ty < 0 || tx > this.map.width * TILE || ty > this.map.height * TILE) { if (!clampWall) { this.effects.text(p.x, p.y - 22, '설치할 수 없는 곳입니다', '#ff9a9a'); return null; } tx = p.x; ty = p.y; }
     return { x: tx, y: ty };
   }
-  // 감전 누적 (함정 계열·덫 장비의 번개): 맞을 때마다 1중첩(같은 프레임에 한 번만), keep초 동안 안 맞으면 초기화 → need회면 마비(보스는 bossNeed회·짧은 경직), 마비 뒤 재마비 방지
+  // CC는 보스에게 직접 경직을 주는 대신 그로기 게이지에 반영한다.
+  addBossStagger(e, amount, isCC = false) {
+    const C = BALANCE.bossStagger;
+    if (!e || !e.def.boss || !e.alive || e.scripted || e.state === 'PHASE' || e.state === 'INTRO' || e.staggerT > 0) return false;
+    if (isCC && e.staggerCCCd > 0) return false;
+    if (isCC) e.staggerCCCd = C.ccInterval;
+    e.stagger = Math.min(100, (e.stagger || 0) + Math.max(0, amount));
+    if (e.stagger >= 100) {
+      e.stagger = 100; e.staggerT = C.duration;
+      e.stunT = 0; e.paraT = 0; e.chainT = 0; e.chainMax = 0; e.trChain = false;
+      e.slow = 0; e.slowK = 1; e.blind = 0; e.shock = 0;
+      e.setState('CHASE'); e.attackCd = Math.max(e.attackCd || 0, 0.8);
+      this.effects.ring(e.x, e.y, e.radius + 18, '#ffe9a0');
+      this.effects.ring(e.x, e.y, e.radius + 30, '#7ad0ff');
+      this.effects.text(e.x, e.y - e.radius - 18, '그로기!', '#ffe9a0', true);
+      SFX.play('react', 0.12);
+    }
+    return true;
+  }
+  // 감전 누적: 일반 적은 기존 마비, 보스는 그로기 게이지를 채운다.
   applyShock(e) {
     const S = BALANCE.TRAP.shock; if (e.shockAt === this.time) return; e.shockAt = this.time;
     e.shockStacks = (e.shockStacks || 0) + 1; e.shockStackT = S.keep;
     const boss = e.def.boss, need = boss ? S.bossNeed : S.need;
     if (e.shockStacks < need) return;
-    if (e.paraImmT > 0 || e.def.ccImmune) { e.shockStacks = need - 1; return; } /* 면역 중에도 피해·누적은 들어가지만 마비는 안 걸림 */
-    e.shockStacks = 0; const st = boss ? S.bossStun : S.stun; e.stunT = Math.max(e.stunT || 0, st); e.paraT = st; e.paraImmT = st + (boss ? S.bossImmune : S.immune);
+    e.shockStacks = 0;
+    if (boss) {
+      this.addBossStagger(e, BALANCE.bossStagger.cc.shock, true);
+      this.effects.text(e.x, e.y - e.radius - 10, '그로기 축적', '#bfe8ff');
+      SFX.play('react', 0.05);
+      return;
+    }
+    if (e.paraImmT > 0) { e.shockStacks = need - 1; return; }
+    const st = S.stun; e.stunT = Math.max(e.stunT || 0, st); e.paraT = st; e.paraImmT = st + S.immune;
     this.effects.ring(e.x, e.y - 4, 16, '#ffffff'); this.effects.ring(e.x, e.y - 4, 26, '#7ac8ff'); for (let i = 0; i < 3; i++) this.effects.lightning(e.x + randInt(-12, 12), e.y - 18, e.x + randInt(-8, 8), e.y + 2);
-    this.effects.text(e.x, e.y - e.radius - 10, boss ? '경직' : '마비', '#bfe8ff'); SFX.play('react', 0.05);
+    this.effects.text(e.x, e.y - e.radius - 10, '마비', '#bfe8ff'); SFX.play('react', 0.05);
   }
-  trapRoot(e, dur) { /* 덫에 묶임: 보스는 3번 묶이면 그 뒤로 덫에 면역 (피해는 그대로) */
-    if (e.def.ccImmune) { if (!(e.trapMsgT > this.time)) { this.effects.text(e.x, e.y - e.radius - 10, '면역', '#ffe9a0'); e.trapMsgT = this.time + 1.5; } return; } /* 아서 왕: 덫에 아예 묶이지 않음 */
-    if (!e.def.boss) { e.stunT = Math.max(e.stunT || 0, dur); return; }
-    e.trapN = e.trapN || 0;
-    if (e.trapN >= 3) { if (!(e.trapMsgT > this.time)) { this.effects.text(e.x, e.y - e.radius - 10, '덫 면역', '#aaaaaa'); e.trapMsgT = this.time + 1.5; } return; }
-    e.trapN++; e.stunT = Math.max(e.stunT || 0, dur);
-    if (e.trapN >= 3) this.effects.text(e.x, e.y - e.radius - 14, '이제 덫에 걸리지 않음', '#ffd84a', true);
+  trapRoot(e, dur) {
+    if (e.def.boss) {
+      this.addBossStagger(e, BALANCE.bossStagger.cc.trap, true);
+      return;
+    }
+    e.stunT = Math.max(e.stunT || 0, dur);
   }
   reflectBullet(b, p) { /* 아킬레우스의 방패: 적 탄을 쏜 쪽으로 그대로 되돌림 (내 탄이 되어 적을 맞힘) */
     const T = p.treasure || {}; let dx = -b.vx, dy = -b.vy; if (Math.hypot(dx, dy) < 1) { dx = b.x - p.x; dy = b.y - p.y; }

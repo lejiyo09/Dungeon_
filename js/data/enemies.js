@@ -727,7 +727,7 @@ const DATA_ENEMIES = [
   //  패턴은 왕의 보물고에서 쏟아지는 검·창·사슬 [임시 디자인 · 이름은 Claude가 정한 [제안]]
   { id: 'boss_gilgamesh_king', name: '길가메시', title: '영웅왕 — 왕의 보물고 전개', sprite: 'boss_gilgamesh', spriteScale: 1, color: '#c8901a', phaseColors: ['#c8901a', '#d8a020', '#ff4a3a'],
     boss: true, aiType: 'boss', health: 18400, damage: 50, moveSpeed: 92, hitboxHalf: 15, knockbackResist: 1, attackCooldown: 0.28, bulletSpeed: 220,
-    rewardGold: 0, ultFrom: 2, ultCd: 14, bars: 5, phaseAt: [0.6, 0.2], ccImmune: true, rampage: 1.25, rampageName: '영웅왕 — 진심', ult3Cd: 15,
+    rewardGold: 0, ultFrom: 2, ultCd: 14, bars: 5, phaseAt: [0.6, 0.2], rampage: 1.25, rampageName: '영웅왕 — 진심', ult3Cd: 15,
     // [사용자 결정] 길가메시 전용 패턴: 왕의 재보(일제 개방) · 보물고의 낙하 · 왕의 사슬 · 왕의 보물고 전부 개방(궁극기) · 태초를 가르는 일격(마지막 페이즈)
     final3Patterns: [{ type: 'worldCleave', name: '태초를 가르는 일격', charge: 2.4, lockT: 0.5, width: 42, mult: 3.2, show: 0.6, sideAng: 0.55, sideStep: 26, ring: 40, riftN: 10, riftR: 90, color: '#ff4a3a' }],
     patterns: [
@@ -1071,7 +1071,7 @@ const DATA_ENEMIES = [
   //  phaseAt: 체력바 3개째(60%)에서 2페이즈, 마지막 1개(20%)에서 3페이즈 '이상적인 왕'(모든 행동 1.25배)
   { id: 'boss_arthur', name: '로드 로그레스', title: '아서 왕 — 이상적인 왕', sprite: 'boss_arthur', color: '#2a3a8a', phaseColors: ['#2a3a8a', '#2a2a9a', '#3a2aaa'],
     boss: true, aiType: 'boss', health: 18400, damage: 50, moveSpeed: 105, hitboxHalf: 15, knockbackResist: 1, attackCooldown: 0.27, bulletSpeed: 220,
-    rewardGold: 0, ultFrom: 2, ultCd: 14, bars: 5, phaseAt: [0.6, 0.2], ccImmune: true, rampage: 1.25, rampageName: '이상적인 왕 — 꺼지지 않는 빛', ult3Cd: 15,
+    rewardGold: 0, ultFrom: 2, ultCd: 14, bars: 5, phaseAt: [0.6, 0.2], rampage: 1.25, rampageName: '이상적인 왕 — 꺼지지 않는 빛', ult3Cd: 15,
     final3Patterns: [{ type: 'excelsus', name: '엑스칼리버 엑셀수스', charge: 2.2, lockT: 0.5, width: 40, mult: 3.2, show: 0.6, sideAng: 0.55, sideStep: 26, ring: 40, color: '#ffe9a0' }], /* [사용자 결정] 마지막 페이즈: 엑스칼리버 엑셀수스로 강력한 일격 */
     patterns: [
       { type: 'charge', dashes: 4, speed: 650, color: '#ffe9a0' },
