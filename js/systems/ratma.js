@@ -1196,7 +1196,6 @@ Player.prototype.ratmaAtkBonus = function () {
     if (p.line && p.line.id === 'wraith' && p.rank >= 2) parts.push(`부하 ${(p.thralls || []).length}/${NECRO.thrall.max}`);
     const ch = mine.filter((a) => a instanceof NecroThrall && a.charm).length; if (ch) parts.push(`지배 ${ch}`);
     const cor = (this.necroCorpses || []).length; if (p.line && p.rank >= 1) parts.push(`시체 ${cor}`);
-    if (p.line && p.rank >= 1) parts.push(p.line.id === 'lich' ? '시체 창 자동' : '시체 자동 부활');
     if (p.line && p.line.id === 'wraith' && p.rank >= 1) parts.push(`부활체 ${mine.filter((a) => a instanceof NecroThrall && !a.charm).length}/${NECRO.thrall.max}`);
     return { text: parts.join(' · '), color: p.line && p.line.id === 'lich' ? '#d0b0ff' : '#9affd8' };
   };
