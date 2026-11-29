@@ -201,7 +201,12 @@ class NecroThrall {
   }
   update(dt, world) {
     const e = this.e, P = this.owner; this.t += dt; this.hpBar = Math.max(0, this.hpBar - dt);
-    if (this.life !== Infinity) { this.life -= dt; if (this.life <= 0) { this.alive = false; e.alive = false; if (this.onEnd) this.onEnd(world, this); return; } } // 정신지배 10초: 묘지가 사라져도 따로 흘러감
+    if (this.life !== Infinity) { this.life -= dt; if (this.life <= 0) {
+      this.alive = false; e.alive = false;
+      if (this.onEnd) this.onEnd(world, this);
+      else { world.effects.burst(e.x, e.y - 4, this.col, 12); world.effects.text(e.x, e.y - 18, '부활체 소멸', this.col); }
+      return;
+    } } // 제한시간 부활체·정신지배는 지속시간이 끝나면 소멸
     if (!e.alive || e.state === 'DEAD') { if (this.alive) this.die(world, false); return; } // 자폭형 등 스스로 쓰러짐
     if (P.state === 'DEAD' && !this.charm) return;
     let best = null, bd = this.charm ? 280 : 240;
@@ -919,6 +924,14 @@ Player.prototype.ratmaAtkBonus = function () {
       if (line && line.id === 'lich' && rank >= 1) {
         p.necroCorpseAuto = true;
         p.necroCorpseQ = -1;
+      } else if (line && line.id === 'wraith' && rank >= 1) {
+        p.necroCorpseAuto = true;
+        p.necroCorpseQ = -1;
+        p.necroCorpseQueue = [];
+        p.thralls = []; // 구버전의 영구 부활체 저장 데이터 폐기
+        for (const a of this.allies || []) if (a instanceof NecroThrall && a.owner === p && !a.charm && a.rec) {
+          a.alive = false; if (a.e) a.e.alive = false;
+        }
       } else if (line && (line.id === 'lich' || (line.id === 'wraith' && previousLine !== 'wraith'))) {
         p.necroCorpseAuto = false;
         p.necroCorpseQueue = [];
@@ -955,10 +968,13 @@ Player.prototype.ratmaAtkBonus = function () {
   });
   G.necroBestAutoCorpse = function (p) {
     const corpses = this.necroCorpses || [], enemies = this.enemies.filter((e) => e.targetable && !(e.def && e.def.dummy));
-    let best = null, bestScore = 0;
-    const blast = p.line && p.line.id === 'wraith', radius = blast ? NECRO.blast.r : NECRO.spear.range;
+    let best = null, bestScore = -Infinity;
+    const blast = p.skillId === 'necro_blast';
+    const raise = p.line && p.line.id === 'wraith' && p.skillId === 'necro_raise';
+    const radius = raise ? 300 : blast ? NECRO.blast.r : NECRO.spear.range;
     for (const c of corpses) {
-      let score = 0, nearest = Infinity;
+      let score = raise ? 0.2 / (1 + Math.hypot(c.x - p.x, c.y - p.y) / 300) : 0;
+      let nearest = Infinity;
       for (const e of enemies) {
         const d = Math.hypot(e.x - c.x, e.y - c.y);
         nearest = Math.min(nearest, d);
@@ -997,7 +1013,11 @@ Player.prototype.ratmaAtkBonus = function () {
       }
       return false;
     }
-    if (p.line && p.line.id === 'wraith' && p.skillId === 'necro_blast') this.necroBlast(p, c);
+    if (p.line && p.line.id === 'wraith' && p.skillId === 'necro_raise') {
+      const active = this.allies.filter((a) => a instanceof NecroThrall && a.owner === p && a.alive && !a.charm).length;
+      if (active >= NECRO.thrall.max) return false;
+      if (!this.necroRaiseTemporary(p, c)) return false;
+    } else if (p.line && p.line.id === 'wraith' && p.skillId === 'necro_blast') this.necroBlast(p, c); // 구버전 세이브 호환
     else if (p.line && p.line.id === 'lich' && p.skillId === 'necro_spear') this.necroSpears(p, c, freeSpear);
     else return false;
     p.necroCorpseCd = NECRO.corpseCast.cd;
@@ -1045,13 +1065,28 @@ Player.prototype.ratmaAtkBonus = function () {
     for (let i = 0; i < 12; i++) this.effects.part(c.x + randInt(-8, 8), c.y + 4, randInt(-10, 10), -40 - Math.random() * 30, { color: i % 2 ? '#9affd8' : '#e8f8f0', life: 0.6, size: 2, size2: 0, drag: 1, add: true });
     this.necroSpawnThrall(p, T[T.length - 1], c.x, c.y); this.effects.text(c.x, c.y - 18, `부활 ${T.length}/${NECRO.thrall.max}`, '#9affd8'); SFX.play('solomon', 0.25);
   };
-  G.necroSpawnThrall = function (p, rec, x, y) {
+  G.necroSpawnThrall = function (p, rec, x, y, options = {}) {
     const def = this.data.enemies.get(rec.id); if (!def) return null;
     const e = new Enemy(x, y, def, this.scale, this.map.roomAtPoint(x, y) || this.map.startRoom); // 죽기 전 원본 그대로
     const T = NECRO.thrall; if (rec.maxHp) { e.maxHp = rec.maxHp; e.damage = rec.damage; } e.maxHp = Math.round(e.maxHp * T.hpMul); e.damage = Math.round(e.damage * T.dmgMul); // 체급 2배
     if (rec.sHp) { const S = this.scale; e.maxHp = Math.round(e.maxHp * S.hp / rec.sHp); e.damage = Math.round(e.damage * S.dmg / rec.sDmg); } // 층수 비례: 죽은 층 → 지금 층 강화 곡선
     if (rec.elite) e.elite = true; e.hp = Math.max(1, Math.round(e.maxHp * (rec.hpFrac == null ? 1 : rec.hpFrac)));
-    const a = new NecroThrall(e, p, { rec }); this.allies.push(a); return a;
+    const a = new NecroThrall(e, p, { rec: options.temporary ? null : rec, life: options.life || Infinity });
+    this.allies.push(a); return a;
+  };
+  G.necroRaiseTemporary = function (p, c) { // 2·3차 망령: 시체를 자동 소비해 10초간 임시 부활체 소환
+    if (!c || !c.def || !this.data.enemies.get(c.def.id)) return false;
+    const rec = { id: c.def.id, elite: !!c.elite, maxHp: c.maxHp, damage: c.damage,
+      hpFrac: 1, sHp: c.sHp || this.scale.hp, sDmg: c.sDmg || this.scale.dmg };
+    this.necroUseCorpse(c);
+    const a = this.necroSpawnThrall(p, rec, c.x, c.y, { temporary: true, life: 10 });
+    if (!a) return false;
+    this.zones.push(new RatmaSigil(c.x, c.y, 18, '#7affc0', 0.8));
+    this.effects.skyBeam(c.x, c.y, '#9affd8', 0, 5);
+    for (let i = 0; i < 12; i++) this.effects.part(c.x + randInt(-8, 8), c.y + 4, randInt(-10, 10), -40 - Math.random() * 30,
+      { color: i % 2 ? '#9affd8' : '#e8f8f0', life: 0.6, size: 2, size2: 0, drag: 1, add: true });
+    this.effects.text(c.x, c.y - 18, '10초 부활', '#9affd8'); SFX.play('solomon', 0.2);
+    return true;
   };
   G.necroSpears = function (p, c, freeCast = false) { // 리치: 시체 1개 또는 망자의 땅 무료 발사 → 시체 창 3개
     if (!freeCast) this.necroUseCorpse(c); const S = NECRO.spear;
@@ -1111,8 +1146,11 @@ Player.prototype.ratmaAtkBonus = function () {
     for (let i = want; i < sk.length; i++) sk[i].alive = false;
     const wraith = p.line && p.line.id === 'wraith';
     const g = mine(NecroGolem); if (wraith && p.rank >= 1 && !g.length) this.allies.push(new NecroGolem(p.x - 16, p.y + 8, p)); if ((!wraith || p.rank < 1) && g.length) g.forEach((a) => { a.alive = false; });
-    if (wraith && p.rank >= 2 && p.thralls && p.thralls.length) { const th = mine(NecroThrall).filter((a) => !a.charm);
-      for (const rec of p.thralls) if (!th.some((a) => a.rec === rec)) this.necroSpawnThrall(p, rec, p.x + randInt(-20, 20), p.y + randInt(6, 16)); }
+    if (wraith && p.rank >= 1) {
+      // 이전 버전에서 저장한 영구 부활체는 제거하고, 현재 버전에서는 모든 부활체가 10초만 유지된다.
+      p.thralls = [];
+      for (const a of mine(NecroThrall)) if (!a.charm && a.rec) { a.alive = false; if (a.e) a.e.alive = false; }
+    }
     if (!this.zones.some((z) => z instanceof NecroCorpseLayer)) this.zones.push(new NecroCorpseLayer());
   };
   // [사용자 결정] 소환수 순간이동: 방 전투가 시작돼 문이 닫히면, 방 안에 온전히 들어와 있지 않은 소환수(해골·골렘·부활 부하·늑대·사냥개 등)를 방 중앙으로 옮김
@@ -1158,7 +1196,8 @@ Player.prototype.ratmaAtkBonus = function () {
     if (p.line && p.line.id === 'wraith' && p.rank >= 2) parts.push(`부하 ${(p.thralls || []).length}/${NECRO.thrall.max}`);
     const ch = mine.filter((a) => a instanceof NecroThrall && a.charm).length; if (ch) parts.push(`지배 ${ch}`);
     const cor = (this.necroCorpses || []).length; if (p.line && p.rank >= 1) parts.push(`시체 ${cor}`);
-    if (p.line && p.rank >= 1) parts.push(p.line.id === 'lich' ? '시체 창 자동' : p.necroCorpseAuto ? '자동 소비 ON' : '자동 소비 OFF');
+    if (p.line && p.rank >= 1) parts.push(p.line.id === 'lich' ? '시체 창 자동' : '시체 자동 부활');
+    if (p.line && p.line.id === 'wraith' && p.rank >= 1) parts.push(`부활체 ${mine.filter((a) => a instanceof NecroThrall && !a.charm).length}/${NECRO.thrall.max}`);
     return { text: parts.join(' · '), color: p.line && p.line.id === 'lich' ? '#d0b0ff' : '#9affd8' };
   };
   G.summonTempSkeletons = function (p, n) { for (let i = 0; i < n; i++) this.allies.push(new NecroSkeleton(p.x + randInt(-12, 12), p.y + randInt(4, 12), p, { temp: NECRO.skeleton.tempLife, idx: 9 + i })); }; // 장비 등 추가 소환: 10초 뒤 소멸
@@ -1170,11 +1209,16 @@ Player.prototype.ratmaAtkBonus = function () {
     const p = this.player;
     if (p && p.hero.id === NECRO_ID && this.input && !this.overlay) {
       const autoLich = !!(p.line && p.line.id === 'lich' && p.rank >= 1);
-      if (this.input.wasPressed('KeyG') && !autoLich) p.necroCorpseQ = this.time;
+      const autoWraith = !!(p.line && p.line.id === 'wraith' && p.rank >= 1);
+      if (autoWraith) p.necroCorpseAuto = true;
+      if (this.input.wasPressed('KeyG') && !autoLich && !autoWraith) p.necroCorpseQ = this.time;
       if (this.input.wasPressed('KeyV')) {
         if (autoLich) {
           p.necroCorpseAuto = true;
           this.effects.text(p.x, p.y - 22, '시체 창은 자동 발사됩니다', '#d0b0ff');
+        } else if (autoWraith) {
+          p.necroCorpseAuto = true;
+          this.effects.text(p.x, p.y - 22, '시체는 자동으로 부활체가 됩니다', '#9affd8');
         } else {
           p.necroCorpseAuto = !p.necroCorpseAuto;
           if (!p.necroCorpseAuto) p.necroCorpseQueue = [];
@@ -1191,11 +1235,16 @@ Player.prototype.ratmaAtkBonus = function () {
       const p = R.p;
       if (!p || p.hero.id !== NECRO_ID || !R.vin) continue;
       const autoLich = !!(p.line && p.line.id === 'lich' && p.rank >= 1);
-      if (R.vin.wasPressed('KeyG') && !autoLich) p.necroCorpseQ = this.time;
+      const autoWraith = !!(p.line && p.line.id === 'wraith' && p.rank >= 1);
+      if (autoWraith) p.necroCorpseAuto = true;
+      if (R.vin.wasPressed('KeyG') && !autoLich && !autoWraith) p.necroCorpseQ = this.time;
       if (R.vin.wasPressed('KeyV')) {
         if (autoLich) {
           p.necroCorpseAuto = true;
           this.withPlayer(p, () => this.effects.text(p.x, p.y - 22, '시체 창은 자동 발사됩니다', '#d0b0ff'));
+        } else if (autoWraith) {
+          p.necroCorpseAuto = true;
+          this.withPlayer(p, () => this.effects.text(p.x, p.y - 22, '시체는 자동으로 부활체가 됩니다', '#9affd8'));
         } else {
           p.necroCorpseAuto = !p.necroCorpseAuto;
           if (!p.necroCorpseAuto) p.necroCorpseQueue = [];
@@ -1218,10 +1267,18 @@ Player.prototype.ratmaAtkBonus = function () {
       const remote = owner === p ? null : this.remotes && [...this.remotes.values()].find((R) => R.p === owner);
       const ownerOverlay = owner === p ? this.overlay : remote && remote.overlay;
       const autoLich = !!(owner.rank >= 1 && owner.line && owner.line.id === 'lich');
-      if (autoLich) { owner.necroCorpseAuto = true; owner.necroCorpseQ = -1; } // 예전 세이브의 자동 OFF 값도 리치에선 무시
+      const autoWraith = !!(owner.rank >= 1 && owner.line && owner.line.id === 'wraith');
+      if (autoLich) { owner.necroCorpseAuto = true; owner.necroCorpseQ = -1; } // 리치 자동 시체 창
+      if (autoWraith) {
+        owner.necroCorpseAuto = true; owner.necroCorpseQ = -1;
+        if (owner.skillId === 'necro_blast') { // 구버전 저장 데이터의 시체 폭발을 자동 부활로 교체
+          owner.skillId = 'necro_raise'; owner.skillName = '자동 부활';
+          owner.skillDesc = '시체를 자동 소비해 원본 몬스터를 10초간 부활시킵니다';
+        }
+      }
       if (owner.state === 'DEAD' || ownerOverlay) continue;
       const runAsOwner = (fn) => owner === this.player || !this.withPlayer ? fn() : this.withPlayer(owner, fn);
-      if (!autoLich && owner.necroCorpseQ > this.time - 0.25) {
+      if (!autoLich && !autoWraith && owner.necroCorpseQ > this.time - 0.25) {
         owner.necroCorpseQ = -1;
         runAsOwner(() => this.necroCorpseCast(owner, false));
       }
@@ -1243,7 +1300,7 @@ Player.prototype.ratmaAtkBonus = function () {
             runAsOwner(() => this.necroSpears(owner, c));
           }
         }
-      } else if (owner.necroCorpseAuto && owner.rank >= 1 && owner.line && owner.line.id === 'wraith' && this.time >= (owner.necroCorpseAutoNext || 0) && owner.necroCorpseCd <= 0) {
+      } else if (autoWraith && owner.skillId === 'necro_raise' && this.time >= (owner.necroCorpseAutoNext || 0) && owner.necroCorpseCd <= 0) {
         owner.necroCorpseAutoNext = this.time + 0.12;
         runAsOwner(() => this.necroCorpseCast(owner, true));
       }

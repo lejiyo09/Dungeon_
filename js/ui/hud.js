@@ -161,7 +161,7 @@ class HUD {
     const showCorpseSkill = isNecro && !isLich;
     const gS = game.necroGSkill ? game.necroGSkill(p) : null;
     const fS = isNecro && game.necroFSkill ? game.necroFSkill(p) : null;
-    const corpseName = p.skillId === 'necro_blast' ? '시체 폭발' : p.skillId === 'necro_spear' ? '시체 창' : '2차 전직 시 해금';
+    const corpseName = p.skillId === 'necro_raise' ? '자동 부활' : p.skillId === 'necro_blast' ? '구형 시체 폭발' : p.skillId === 'necro_spear' ? '시체 창' : '2차 전직 시 해금';
     const rows = isNecro ? (showCorpseSkill ? 4 : 3) : gS ? 3 : 2, boxH = rows * 12 + 8, by = VIEW_H - 4 - boxH + 3;
     ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(4, VIEW_H - 4 - boxH, 136, boxH);
     const BX = 84, BW = 52, NAME_W = BX - 22;
