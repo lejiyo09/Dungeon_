@@ -110,6 +110,13 @@ class HUD {
       hudBar(ctx, VIEW_W / 2 - 100, 32, 200, 6, boss.hp / boss.maxHp, cols[ph - 1]);
       ctx.fillStyle = '#fff'; ctx.fillRect(VIEW_W / 2 - 100 + 66, 31, 1, 8); ctx.fillRect(VIEW_W / 2 - 100 + 132, 31, 1, 8); } // 페이즈 경계
       if (boss.state === 'PHASE') { ctx.fillStyle = `rgba(255,255,255,${0.4 + 0.4 * Math.sin(game.time * 20)})`; ctx.fillRect(VIEW_W / 2 - 100, 32, 200, 6); }
+      // 보스 그로기 게이지: CC와 일반 피해로 누적, 그로기 중에는 남은 시간이 게이지로 표시된다.
+      const stagger = Math.max(0, Math.min(100, boss.stagger || 0));
+      ctx.fillStyle = OUTLINE; ctx.fillRect(VIEW_W / 2 - 101, 41, 202, 6);
+      ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(VIEW_W / 2 - 100, 42, 200, 4);
+      ctx.fillStyle = boss.staggerT > 0 ? '#ffe9a0' : '#7ad0ff';
+      ctx.fillRect(VIEW_W / 2 - 100, 42, Math.round(200 * stagger / 100), 4);
+      hudText(ctx, boss.staggerT > 0 ? '그로기!' : '그로기', VIEW_W / 2 + 108, 40, boss.staggerT > 0 ? '#ffe9a0' : '#9ac8e8', 'left', 7);
     }
     if (game.cinematic) this.cinematic(ctx, game);
 
