@@ -2525,7 +2525,8 @@ class Game {
     const owned = new Set(this.player.weapons.map((w) => w.def.id).concat(exclude)), RANK = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
     const eligible = DATA_WEAPONS.filter((d) => d.rarity !== 'common' && RANK.indexOf(d.rarity) >= minRank && !d.questOnly && !d.unique); /* 고유 무기(라트마 등)는 일반 드롭·상점·진열대·행운의 기계 후보에서 제외 — 지정된 이벤트로만 지급 */
     let pool = eligible.filter((d) => !owned.has(d.id));
-    if (!pool.length) pool = eligible; // 같은 등급 후보가 모두 보유 중이어도 등급 조건은 유지
+    if (!pool.length) pool = eligible.filter((d) => !exclude.includes(d.id)); // 보유 무기는 허용하되 같은 진열대 안의 중복은 피함
+    if (!pool.length) pool = eligible; // 후보가 1개뿐인 경우에만 마지막 수단으로 중복 허용
     if (!pool.length) return null;
     // 상점 전용 보정: 고급 -0.35%p, 희귀 -0.25%p를 영웅 +0.5%p / 전설 +0.1%p로 이동
     const T = BALANCE.rarityByWorld, baseRow = T[Math.min(this.worldIdx, T.length - 1)], row = baseRow.slice();
@@ -2629,6 +2630,7 @@ class Game {
   damageEnemy(enemy, src, kx, ky, opts = {}) {
     if (enemy.negateT > 0) { if (!(enemy.negMsgT > this.time)) { this.effects.text(enemy.x, enemy.y - enemy.radius - 8, enemy.fortress ? '막힘' : '부정', enemy.fortress ? '#e8ecff' : '#d8f0ff'); enemy.negMsgT = this.time + 0.35; } return; } /* 가레스의 부정: 모든 피해 무효 */
     let base = src.damage;
+    if (enemy.def.boss && enemy.staggerT > 0) base *= BALANCE.bossStagger.damageMult; // 그로기 중 받는 피해 증가
     { const wid = src.weaponId || (src.wdef && src.wdef.id) || (src.srcId && String(src.srcId).startsWith('weapon_') ? src.srcId : null); if (wid) enemy.lastWeapon = wid; } /* 마지막으로 때린 무기 (칭호 '근본' 집계) */
     if (src.trap) { if (enemy.preyT > 0 && !src.corpse && !src.pct) base *= 1 + BALANCE.TRAP.prey.bonus; if (enemy.def.boss) base *= src.equip ? BALANCE.TRAP.equipBossMult : BALANCE.TRAP.bossMult; } /* 덫 장비·망자의 파수기: 사냥터 각인 +20% · 보스에게는 배율 (보스전 최강 방지) */
     if (src.treasure) base *= this.treasureBossMult(enemy); /* 공격형 보구: 심층 보스는 절반 */
@@ -2929,7 +2931,8 @@ class Game {
   }
   dotDamage(e, amount, color) {
     if (!e.targetable) return;
-    const a = Math.max(1, Math.round(amount));
+    const staggered = e.def.boss && e.staggerT > 0;
+    const a = Math.max(1, Math.round(amount * (staggered ? BALANCE.bossStagger.damageMult : 1)));
     const hit = e.takeHit(a);
     if (hit && e.def.boss && e.alive) {
       const G = BALANCE.bossStagger;
