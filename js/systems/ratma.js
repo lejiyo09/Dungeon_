@@ -292,6 +292,7 @@ class NecroSpear {
     ctx.beginPath(); ctx.arc(c * 3, s * 3, 4.5, 0, TAU); ctx.fill();
     ctx.globalAlpha = 0.3; ctx.fillStyle = '#aaa087';
     ctx.beginPath(); ctx.arc(c * 6.5, s * 6.5, 1.2, 0, TAU); ctx.fill();
+    ctx.globalAlpha = 1;
     const seg = (w, col, a0, a1) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(c * a0, s * a0); ctx.lineTo(c * a1, s * a1); ctx.stroke(); };
     seg(4, OUTLINE, -L, L - 2); seg(2.4, '#817866', -L + 1, L - 3); seg(0.8, '#b0a58b', -L + 2, L - 6); // 누렇게 바랜 뼈 자루
     const px = -s, py = c;
