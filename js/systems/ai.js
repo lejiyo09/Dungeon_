@@ -1445,13 +1445,13 @@ function updateEnemy(e, dt, world) {
       world.effects.text(e.x, e.y - e.radius - 12, '그로기 회복', '#bfe8ff');
     } else {
       let cc = 0;
-      if (e.stunT > 0) { e.stunT = 0; cc += C.cc.stun; }
-      if (e.paraT > 0) { e.paraT = 0; cc += C.cc.para; }
-      if (e.chainT > 0) { e.chainT = 0; e.chainMax = 0; e.trChain = false; cc += C.cc.chain; }
-      if (e.slow > 0) { e.slow = 0; e.slowK = 1; cc += C.cc.slow; }
-      if (e.blind > 0) { e.blind = 0; cc += C.cc.blind; }
-      if (e.shock > 0) { e.shock = 0; cc += C.cc.shock; }
-      if (cc > 0) world.addBossStagger(e, cc, true); // CC는 즉시 제어하지 않고 게이지로 전환
+      if (e.stunT > 0) { e.stunT = 0; cc = Math.max(cc, C.cc.stun); }
+      if (e.paraT > 0) { e.paraT = 0; cc = Math.max(cc, C.cc.para); }
+      if (e.chainT > 0) { e.chainT = 0; e.chainMax = 0; e.trChain = false; cc = Math.max(cc, C.cc.chain); }
+      if (e.slow > 0) { e.slow = 0; e.slowK = 1; cc = Math.max(cc, C.cc.slow); }
+      if (e.blind > 0) { e.blind = 0; cc = Math.max(cc, C.cc.blind); }
+      if (e.shock > 0) { e.shock = 0; cc = Math.max(cc, C.cc.shock); }
+      if (cc > 0) world.addBossStagger(e, cc, true); // 한 번의 기술에 포함된 CC는 중복 합산하지 않는다.
     }
   } else {
     if (e.stunT > 0) { e.stunT -= dt; return; } // 일반 적의 경직
