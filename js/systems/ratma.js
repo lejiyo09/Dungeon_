@@ -361,13 +361,13 @@ class NecroArmyOfDead {
           moveAndCollide(e, dx / d * pull, dy / d * pull, world.map);
         }
         world.effects.slash(e.x, e.y - 3, Math.atan2(dy, dx), 22, 1.25, '#eafff5');
-        world.effects.part(e.x, e.y - 3, 0, -20, { color: '#dffff0', life: 0.42, size: 2.8, size2: 0, drag: 1 });
+        world.effects.part(e.x, e.y - 3, 0, -20, { color: '#dffff0', life: 0.42, size: 2.8, size2: 0, drag: 1, owner: this.owner });
       }
       for (let i = 0; i < 26; i++) {
         const a = i / 26 * TAU + this.pulse * 0.13, d = this.r * (0.28 + Math.random() * 0.68);
         world.effects.part(this.x + Math.cos(a) * d, this.y + Math.sin(a) * d * 0.62,
           Math.cos(a) * 32, -28 - Math.random() * 38,
-          { color: i % 3 ? '#d8d0c0' : '#9affd8', life: 0.5, size: 2.2 + Math.random() * 1.4, size2: 0, drag: 1.6, add: i % 3 === 0 });
+          { color: i % 3 ? '#d8d0c0' : '#9affd8', life: 0.5, size: 2.2 + Math.random() * 1.4, size2: 0, drag: 1.6, add: i % 3 === 0, owner: this.owner });
       }
       SFX.play('magic', 0.05);
     }
@@ -375,7 +375,7 @@ class NecroArmyOfDead {
       const a = Math.random() * TAU, d = 16 + Math.random() * this.r;
       world.effects.part(this.x + Math.cos(a) * d, this.y + Math.sin(a) * d * 0.62,
         -Math.cos(a) * 24, -Math.sin(a) * 17 - 14,
-        { color: Math.random() < 0.55 ? '#9affd8' : '#e8e0d0', life: 0.72, size: 2.2, size2: 0, drag: 1 });
+        { color: Math.random() < 0.55 ? '#9affd8' : '#e8e0d0', life: 0.72, size: 2.2, size2: 0, drag: 1, owner: this.owner });
     }
   }
   render(ctx) {
