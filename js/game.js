@@ -911,6 +911,33 @@ class Game {
     };
     this.input.mouse.down = false; SFX.play('ui');
   }
+  clearOwnedNecromancerEntities(owner) {
+    if (!owner) return;
+    // 소유자가 명확한 소환수·장판·투사체만 제거한다. 다른 플레이어의 소환물은 건드리지 않는다.
+    const removeOwned = (list) => (list || []).filter((entity) => {
+      if (entity && entity.owner === owner) { entity.alive = false; return false; }
+      return true;
+    });
+    this.allies = removeOwned(this.allies);
+    this.zones = (this.zones || []).filter((zone) => {
+      if (zone && zone.owner === owner) { zone.alive = false; return false; }
+      // 소유자가 없는 네크로맨서 전용 표시 레이어·인장은 라트마 계열에서만 정리한다.
+      const type = zone && zone.constructor && zone.constructor.name;
+      if (type === 'NecroCorpseLayer' || type === 'RatmaSigil') { zone.alive = false; return false; }
+      return true;
+    });
+    this.projectiles = removeOwned(this.projectiles);
+    this.hazards = removeOwned(this.hazards);
+    if (this.effects && Array.isArray(this.effects.list))
+      this.effects.list = this.effects.list.filter((fx) => fx.owner !== owner);
+    owner.thralls = [];
+    owner.necroCorpseQueue = [];
+    owner.necroCorpseAuto = false;
+    owner.necroLandSpearUntil = 0;
+    owner.graveCd = 0;
+    // 시체 데이터는 네크로맨서 전용 자원이므로 직업을 떠날 때 함께 초기화한다.
+    this.necroCorpses = [];
+  }
   selectHero(hero, line) {
     const s = this.save;
     if (!s.unlocked.includes(hero.id)) {
@@ -919,6 +946,10 @@ class Game {
       this.effects.burst(this.player.x, this.player.y, '#ffd84a', 14);
     }
     const chosen = line || this.chosenLine(hero.id) || jobLines(hero.id)[0];
+    const previousPlayer = this.player;
+    if (previousPlayer && previousPlayer.hero && previousPlayer.hero.id === 'hero_necromancer'
+      && (hero.id !== 'hero_necromancer' || (chosen && previousPlayer.line && chosen.id !== previousPlayer.line.id)))
+      this.clearOwnedNecromancerEntities(previousPlayer);
     s.selected = hero.id;
     if (chosen) { s.lineChoice = s.lineChoice || {}; s.lineChoice[hero.id] = chosen.id; }
     writeSave(s);
