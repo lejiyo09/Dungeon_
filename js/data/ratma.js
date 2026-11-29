@@ -68,20 +68,20 @@ DATA_WEAPONS.push(
     status: { type: 'curse', chance: 0.15, duration: 2 }, pierce: 0, knockback: 2, color: '#5a4a6a', len: 14, bulletColor: '#b48aff', bulletSize: 2,
     desc: '네크로맨서의 시작 무기. 천천히 휘어 들어가는 영혼탄, 가끔 저주.' },
   { id: 'weapon_ratma_insight_001', name: '라트마의 이해', rarity: 'legendary', unique: true, questOnly: true, ratma: 'insight', type: 'gun', shape: 'staff',
-    damage: 38, fireRate: 2.2, energyCost: 2, range: 400, projectileSpeed: 380, projectileCount: 1, spreadDeg: 1,
-    status: { type: 'curse', chance: 1, duration: 4 }, pierce: 0, knockback: 3, color: '#3a2a50', len: 16, bulletColor: '#b070ff', bulletSize: 3, glow: '#7a3ad0',
-    trait: '고유 · 저주 · 영혼 폭발',
-    desc: '영혼의 본질과 죽음의 흐름을 이해하도록 라트마가 남긴 지팡이. 맞은 적은 반드시 4초 저주, 저주받은 적을 쓰러뜨리면 영혼 파편이 튀고, 5마리째엔 영혼 폭발.' },
+    damage: 34, fireRate: 2.1, energyCost: 2, range: 420, projectileSpeed: 390, projectileCount: 1, spreadDeg: 1,
+    status: { type: 'curse', chance: 1, duration: 2.5 }, pierce: 0, knockback: 2, color: '#233f43', len: 16, bulletColor: '#9affd8', bulletSize: 3, glow: '#3b9b88',
+    trait: '고유 · 약점 해독',
+    desc: '같은 적을 연속으로 맞혀 공격 패턴을 이해한다. 4회 적중하면 약점을 해독해 2.5초간 이 무기의 피해가 30% 증가한다. 대상이 바뀌거나 시간이 지나면 분석이 초기화된다.' },
   { id: 'weapon_ratma_anguish_001', name: '라트마의 고뇌', rarity: 'legendary', unique: true, questOnly: true, ratma: 'anguish', type: 'gun', shape: 'staff',
-    damage: 24, fireRate: 1.5, energyCost: 3, range: 360, projectileSpeed: 230, projectileCount: 1, spreadDeg: 0, homing: 4,
-    pierce: 0, knockback: 1, color: '#2a3a3a', len: 16, bulletColor: '#7affc0', bulletSize: 3, glow: '#3aa080',
-    trait: '고유 · 망령 소환 ×3',
-    desc: '수많은 영혼을 지휘하는 자가 짊어져야 할 고통을 담은 지팡이. 맞힌 자리에 작은 망령(6초, 최대 3)을 부르고, 망령이 사라질 때 영혼 파동.' },
+    damage: 27, fireRate: 1.5, energyCost: 2, range: 360, projectileSpeed: 270, projectileCount: 1, spreadDeg: 0, homing: 3.5,
+    pierce: 0, knockback: 1, color: '#3b252d', len: 16, bulletColor: '#b96d79', bulletSize: 3, glow: '#713744',
+    trait: '고유 · 고통의 반향',
+    desc: '이 무기를 든 동안 받은 피해를 고뇌로 축적한다. 최대 체력의 25%만큼 피해를 받으면 고통의 망령이 나타나 4.5초간 적을 공격하고 사라질 때 영혼 파동을 일으킨다. 망령은 최대 2마리.' },
   { id: 'weapon_ratma_record_001', name: '라트마의 기록', rarity: 'legendary', unique: true, questOnly: true, ratma: 'record', type: 'gun', shape: 'staff',
-    damage: 22, fireRate: 2.8, energyCost: 1, range: 350, projectileSpeed: 340, projectileCount: 1, spreadDeg: 2,
-    pierce: 0, knockback: 2, color: '#6a4a2a', len: 12, bulletColor: '#ffe9a0', bulletSize: 2,
-    trait: '고유 · 기록 30 폭발',
-    desc: '생명과 죽음, 그 사이에서 일어나는 모든 일을 기록한 마도서. 처치 1·정예 5·보스 15씩 기록, 30이 되면 주변에 공격력 180% 피해와 둔화 — 소환수가 있으면 5초간 공격력 +20%. 어느 직업이든 쓸 수 있다.' },
+    damage: 24, fireRate: 2.4, energyCost: 1, range: 380, projectileSpeed: 360, projectileCount: 1, spreadDeg: 1,
+    pierce: 0, knockback: 2, color: '#514638', len: 12, bulletColor: '#d8c49a', bulletSize: 2, glow: '#9b8054',
+    trait: '고유 · 전투의 재현',
+    desc: '이 무기로 적중시킨 공격의 흔적을 기록한다. 12회 적중하면 기록된 피해 일부를 대상 주변에 되풀이하며 둔화시킨다. 소환수가 있다면 기록 발동 후 4초간 공격력이 15% 증가한다. 어느 직업이든 쓸 수 있다.' },
   { id: 'weapon_ratma_balance_001', name: '생사의 균형추', rarity: 'legendary', unique: true, questOnly: true, ratma: 'balance', type: 'gun', shape: 'gun',
     damage: 30, fireRate: 1.8, energyCost: 1, range: 380, projectileSpeed: 420, projectileCount: 1, spreadDeg: 1,
     pierce: 0, knockback: 3, color: '#5a5a6a', len: 12, bulletColor: '#c8ffe0', bulletSize: 2,
@@ -104,14 +104,15 @@ DATA_WEAPONS.push(
 const RATMA_UNIQUE_IDS = DATA_WEAPONS.filter((d) => d.ratma).map((d) => d.id); // 라트마 고유 무기 8종
 // 전직 → 전용 고유 무기
 const RATMA_LINE_WEAPON = { lich: 'weapon_ratma_insight_001', wraith: 'weapon_ratma_anguish_001' };
-const RATMA_REMOVED_WEAPONS = ['weapon_ratma_endurance_001']; // [사용자 결정] 사령 기사 계열과 함께 삭제된 고유 무기 — 예전 저장에서 정리
+const RATMA_REMOVED_WEAPONS = []; // 예전 사령 기사 무기 ID는 고뇌로 이름을 변경해 저장 이전
+const RATMA_WEAPON_RENAMES = { weapon_ratma_endurance_001: 'weapon_ratma_anguish_001' };
 const RATMA_RECORD_ID = 'weapon_ratma_record_001';
 
-// 고유 무기 효과 수치 (기획서 그대로, 지속시간이 빠진 곳만 [제안])
+// 라트마 고유 무기 효과 수치
 const RATMA_FX = {
-  insight: { shards: 4, shardMult: 0.5, burstNeed: 5, burstR: 78, burstMult: 2.5 },          // 파편 수·피해 · 영혼 폭발 범위·피해 [제안]
-  anguish: { life: 6, max: 3, atk: 0.45, rate: 0.6, waveR: 42, waveMult: 0.6 },                // 망령 6초·최대 3·공격력 45% · 파동 [제안]
-  record: { kill: 1, elite: 5, boss: 15, need: 30, mult: 1.8, r: 96, slow: 1.2, minionAtk: 0.2, minionDur: 5 }, // 범위·둔화 시간 [제안]
+  insight: { hits: 4, window: 3.4, expose: 2.5, bonus: 0.3 },
+  anguish: { chargeHp: 0.25, maxWraiths: 2, life: 4.5, atk: 0.65, rate: 0.72, waveR: 50, waveMult: 1.1, range: 220 },
+  record: { hits: 12, echoMult: 0.25, maxMult: 6, r: 88, slow: 0.8, minionAtk: 0.15, minionDur: 4 },
   balance: { hp: 0.35, heal: 0.08, en: 0.2, energy: 10, cd: 30 },
   oath: { atk: 0.04, dur: 5, max: 5, waveMult: 1, waveR: 60 },                                    // 파동 범위 [제안]
   lantern: { chance: 0.2, energy: 3, need: 10, mult: 1.5, window: 1.5 },                          // 광선은 '다음 공격' = 1.5초 [제안]
