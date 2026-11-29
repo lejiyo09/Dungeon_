@@ -3101,7 +3101,6 @@ class Game {
       this.addBossStagger(e, BALANCE.bossStagger.cc.trap, true);
       return;
     }
-    if (e.def.ccImmune) { if (!(e.trapMsgT > this.time)) { this.effects.text(e.x, e.y - e.radius - 10, '면역', '#ffe9a0'); e.trapMsgT = this.time + 1.5; } return; }
     e.stunT = Math.max(e.stunT || 0, dur);
   }
   reflectBullet(b, p) { /* 아킬레우스의 방패: 적 탄을 쏜 쪽으로 그대로 되돌림 (내 탄이 되어 적을 맞힘) */
